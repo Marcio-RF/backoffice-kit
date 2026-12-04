@@ -38,6 +38,8 @@ Abaixo de 768px (o **Celular**) o kit muda de forma: a tabela vira uma **Lista d
 
 Nada aberto a partir de uma listagem a desmonta (ADR 0002, que vem do ADR-0009 do Donna ERP).
 
+> **Em construção na v0.4.0** (#24, ADR 0003): o Detalhe passa a abrir **em página dentro do shell** (`presentation="page"`), com a sidebar, o breadcrumb com a trilha e a pesquisa à vista; a lista fica montada e escondida e volta igual; o scroll infinito pausa com a lista escondida; lista e Detalhe ocupam a área de trabalho inteira. O que está abaixo descreve a v0.3.0. Os padrões de tela estão em [`docs/padroes/`](docs/padroes/README.md).
+
 **Scroll infinito.** A `DataTable` recebe `fetchPage({ cursor, query }) → { items, nextCursor, total, facets? }`. A pesquisa, os filtros e a ordenação correm no servidor. As listas pequenas continuam a poder passar `data`. As linhas são virtualizadas: só as visíveis existem na página. A próxima página é pedida quando falta uma tela para o fim, e o total fica no topo ("50 of 2,000 orders"). A pesquisa, os filtros e a ordenação vivem na URL (`q`, um parâmetro por coluna, `sort=coluna.asc|desc`), e mudar qualquer um deles volta ao topo.
 
 **Só o item alterado muda.** Com `resource` e `fetchItem(id, query) → { item, matches } | null`, a lista atualiza um registo no lugar depois de `markItemChanged(resource, id)` ou `markItemCreated(resource, id)`, ao fechar o dialog e sem mexer no scroll:
@@ -108,7 +110,8 @@ Os tipos e os padrões são exportados junto de cada bloco (`DataTableLabels` / 
 | Gráficos | shadcn charts (Recharts). Uma série = uma cor (o acento), sem legenda; tooltip com crosshair; rótulos diretos nas barras; nada de donuts ou bolhas decorativos. |
 | Acessibilidade | WCAG 2.1 AA: todos os pares texto/fundo do tema ≥ 4,5:1 nos dois modos (verificado por script); skip link; `aria-current` na navegação; `aria-sort` nas colunas; estados nunca só por cor (ponto + texto, seta + sinal). |
 | Listagens | Scroll infinito por cursor, nunca paginação numerada; linhas virtualizadas; pesquisa, filtros e ordenação na URL; cache em memória das últimas 5 listas (ADR 0002). |
-| Detalhe | Num **Dialog roteado** (Parallel + Intercepting Routes), nunca num `Sheet` nem numa página que desmonte a lista; a mesma URL é uma página inteira. O zoom usa View Transitions; sem suporte do navegador ou com `prefers-reduced-motion`, não há animação. |
+| Detalhe | Num **Dialog roteado** (Parallel + Intercepting Routes), nunca num `Sheet` nem numa página que desmonte a lista; a mesma URL é uma página inteira. O zoom usa View Transitions; sem suporte do navegador ou com `prefers-reduced-motion`, não há animação. A partir da v0.4.0, em **apresentação em página** dentro do shell (ADR 0003). |
+| Largura | A partir da v0.4.0 a página e o Detalhe ocupam a **área de trabalho inteira** (sem `max-width`); formulários (~1.040px) e listas de leitura (~1.120px) numa coluna legível (ADR 0003). |
 | Idioma | O idioma da interface é definido por projeto. Os blocos trazem os **Rótulos** (todos os textos visíveis) em inglês por padrão; cada projeto troca os que precisar (ver **Rótulos**). |
 
 ## Usar noutro projeto
@@ -180,3 +183,4 @@ src/app/(app)/**/page.tsx     páginas de exemplo                  → @backoffi
 - Tabelas: pesquisa + filtros em chips por cima (num painel de baixo no celular), scroll infinito, ações da linha no menu `⋯`. Tudo o que abre a partir da lista (Detalhe, criar, editar, ações) é um Dialog roteado.
 - Formulários: secções `FormSection`, erros específicos ("Enter a valid email address, like name@example.com"), foco no primeiro campo inválido, ações numa barra fixa em baixo.
 - Gráficos: um eixo y, sem legendas para uma série só, tooltip sempre.
+- Padrões de tela já decididos (Detalhe em página, Lista de cartões com imagem, Ficha de registo): [`docs/padroes/`](docs/padroes/README.md). Siga a anatomia e as regras de cada um antes de inventar uma forma nova.
