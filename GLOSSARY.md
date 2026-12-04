@@ -45,12 +45,32 @@ O conjunto de filtros por faceta e a ordenação de uma listagem. No celular fic
 _Avoid_: chips, facetas (para o conjunto)
 
 **Detalhe**:
-O conteúdo que mostra um registo e as suas ações. Abre num Dialog roteado sobre a listagem ou, pela mesma URL, como página inteira.
+O conteúdo que mostra um registo e as suas ações. A partir da v0.4.0 abre em **Apresentação em página** a partir da listagem ou, pela mesma URL, como página inteira.
 _Avoid_: drawer, modal, sheet (para o conceito)
 
 **Dialog roteado**:
-A moldura com URL própria que abre por cima de uma listagem sem a desmontar, para o Detalhe, criar, editar ou uma ação. Tela cheia no celular, painel centrado a partir de 768px. Navegar dentro dela troca o conteúdo; nunca há dois empilhados.
+A moldura com URL própria que abre a partir de uma listagem sem a desmontar, para o Detalhe, criar, editar ou uma ação. Tem duas apresentações: em página (padrão a partir da v0.4.0) ou em dialog (painel centrado, para ações curtas). Navegar dentro dela troca o conteúdo; nunca há duas empilhadas.
 _Avoid_: modal, sheet, drawer, popup
+
+**Apresentação em página**:
+A forma do Dialog roteado em que o Detalhe aparece na área de conteúdo do shell, com a sidebar, o breadcrumb e a pesquisa à vista, enquanto a listagem fica montada e escondida por baixo, com o scroll guardado.
+_Avoid_: página de detalhe (sugere que a lista desmonta), full screen
+
+**Área de trabalho**:
+O espaço ao lado da sidebar e por baixo do cabeçalho do shell. Listas e Detalhes ocupam-na toda; só formulários e listas de leitura usam uma coluna legível.
+_Avoid_: container, viewport
+
+**Cartão com imagem**:
+O cartão da Lista de cartões que leva a imagem do registo (foto ou iniciais), um título, até dois sinais e até três factos. Em grade no desktop, horizontal no celular.
+_Avoid_: card view, galeria
+
+**Ficha de registo**:
+O Detalhe de um registo rico: destaque com foto, quadros de resumo, "Agora" e abas, começando pela Linha do tempo.
+_Avoid_: perfil, 360 (só no domínio do projeto)
+
+**Linha do tempo**:
+O log de tudo o que aconteceu com um registo, uma linha por acontecimento, agrupado por mês. Resume; o detalhe fica na aba de cada assunto.
+_Avoid_: feed, histórico (para o conjunto)
 
 ## Fluxos
 
