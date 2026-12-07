@@ -183,4 +183,4 @@ src/app/(app)/**/page.tsx     páginas de exemplo                  → @backoffi
 - Tabelas: pesquisa + filtros em chips por cima (num painel de baixo no celular), scroll infinito, ações da linha no menu `⋯`. Tudo o que abre a partir da lista (Detalhe, criar, editar, ações) é um Dialog roteado.
 - Formulários: secções `FormSection`, erros específicos ("Enter a valid email address, like name@example.com"), foco no primeiro campo inválido, ações numa barra fixa em baixo.
 - Gráficos: um eixo y, sem legendas para uma série só, tooltip sempre.
-- Padrões de tela já decididos (Detalhe em página, Lista de cartões com imagem, Ficha de registo): [`docs/padroes/`](docs/padroes/README.md). Siga a anatomia e as regras de cada um antes de inventar uma forma nova.
+- Padrões de tela já decididos (Detalhe em página, Lista de cartões com imagem, Ficha de registo, Movimento): [`docs/padroes/`](docs/padroes/README.md). Siga a anatomia e as regras de cada um antes de inventar uma forma nova.

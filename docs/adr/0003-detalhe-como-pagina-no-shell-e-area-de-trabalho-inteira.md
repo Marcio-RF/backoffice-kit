@@ -6,10 +6,10 @@ O Detalhe aberto a partir de uma listagem deixa de ser um painel centrado por ci
 
 - **A lista não é desmontada.** Fica escondida (`hidden` + `inert`) por baixo do Detalhe. Ao abrir, o kit guarda o `scrollY` da janela e leva a página ao topo; ao fechar, mostra a lista e repõe o scroll. Os registos carregados, as marcas e os filtros ficam como estavam, sem novo pedido.
 - **O scroll infinito pausa** enquanto a lista está escondida: o sentinela escondido não pode pedir páginas.
-- **Voltar:** "← {lista}" no topo do Detalhe, o voltar do navegador e o gesto do Android. Não há ×, clique fora nem Esc: é uma página.
+- **Voltar:** um só "←" no topo, com o nome de onde se veio, que volta **um passo**, como o voltar do navegador e o gesto do Android, e repõe o scroll e a aba desse passo. Para a lista, o breadcrumb. Não há ×, clique fora nem Esc: é uma página. (Revisto em 07/12/2026: antes o "←" ia sempre à lista.)
 - **Breadcrumb com a trilha:** lista › registo › registo aberto a partir dele, cada passo anterior como link.
-- **Área de trabalho inteira:** a página (`PageContainer`) e o Detalhe ocupam toda a largura ao lado da sidebar. Só os formulários (~1.040px) e as listas de leitura, como logs (~1.120px), ficam numa coluna legível.
-- **Zoom** do cartão para a página por View Transitions, como na v0.3.0; transições interrompidas não deixam erros.
+- **Área de trabalho inteira:** a página (`PageContainer`) e o Detalhe ocupam toda a largura ao lado da sidebar. Só os formulários (~960px) e as listas de leitura, como logs (~1.120px), ficam numa coluna legível.
+- **Movimento** por View Transitions: o cartão cresce até virar a página e a imagem do registo voa até ao destaque; ao voltar, pousa no cartão (`docs/padroes/movimento.md`). Transições interrompidas não deixam erros e um toque a meio vale no ecrã novo.
 
 ## Considered Options
 

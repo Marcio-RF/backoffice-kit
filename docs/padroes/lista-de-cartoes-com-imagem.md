@@ -8,7 +8,7 @@ Listagens em que a imagem é o que se reconhece primeiro: pessoas (clientes com 
 
 ## Anatomia
 
-Desktop, grade `repeat(auto-fill, minmax(236px, 1fr))`:
+Desktop, grade `repeat(auto-fill, minmax(240px, 1fr))`:
 
 ```
 ┌──────────────────────┐
@@ -32,7 +32,7 @@ Celular: cartão horizontal, imagem de 112px à esquerda e os mesmos dados à di
 - **Factos presos ao fundo** (`margin-top: auto`), para alinharem entre cartões com 0, 1 ou 2 sinais.
 - **Um fato em alerta** troca o rótulo e o valor para o tom de estado (ex.: "Para ficar em dia" em âmbar), nunca só a cor do número.
 - **O cartão inteiro abre o registo** por um link esticado no nome; o `⋯` fica fora do link, por cima da imagem.
-- **Hover**: elevação com sombra deslocada e zoom de 3% na imagem; nada com `prefers-reduced-motion`.
+- **Hover**: elevação com sombra deslocada e zoom de 5% na imagem; nada com `prefers-reduced-motion`.
 - **Largura toda**: a grade preenche a área de trabalho; não limite a página.
 
 ## Evitar
