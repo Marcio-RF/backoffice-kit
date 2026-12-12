@@ -7,6 +7,7 @@ import * as React from "react"
 
 import { Button } from "@/components/ui/button"
 import {
+  Command,
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -93,42 +94,44 @@ export function CommandMenu({ labels }: { labels?: Partial<CommandMenuLabels> })
         </kbd>
       </Button>
       <CommandDialog open={open} onOpenChange={setOpen} title={t.title} description={t.description}>
-        <CommandInput placeholder={t.placeholder} />
-        <CommandList>
-          <CommandEmpty>{t.noResults}</CommandEmpty>
-          <CommandGroup heading={t.actions}>
-            <CommandItem onSelect={() => run(() => router.push("/orders/new"))}>
-              <Plus aria-hidden />
-              {t.newOrder}
-            </CommandItem>
-          </CommandGroup>
-          <CommandSeparator />
-          <CommandGroup heading={t.goTo}>
-            {navigation
-              .flatMap((g) => g.items)
-              .map((item) => (
-                <CommandItem key={item.href} onSelect={() => run(() => router.push(item.href))}>
-                  <item.icon aria-hidden />
-                  {item.title}
-                </CommandItem>
-              ))}
-          </CommandGroup>
-          <CommandSeparator />
-          <CommandGroup heading={t.theme}>
-            <CommandItem onSelect={() => run(() => setTheme("light"))}>
-              <Sun aria-hidden />
-              {t.light}
-            </CommandItem>
-            <CommandItem onSelect={() => run(() => setTheme("dark"))}>
-              <Moon aria-hidden />
-              {t.dark}
-            </CommandItem>
-            <CommandItem onSelect={() => run(() => setTheme("system"))}>
-              <Monitor aria-hidden />
-              {t.system}
-            </CommandItem>
-          </CommandGroup>
-        </CommandList>
+        <Command>
+          <CommandInput placeholder={t.placeholder} />
+          <CommandList>
+            <CommandEmpty>{t.noResults}</CommandEmpty>
+            <CommandGroup heading={t.actions}>
+              <CommandItem onSelect={() => run(() => router.push("/orders/new"))}>
+                <Plus aria-hidden />
+                {t.newOrder}
+              </CommandItem>
+            </CommandGroup>
+            <CommandSeparator />
+            <CommandGroup heading={t.goTo}>
+              {navigation
+                .flatMap((g) => g.items)
+                .map((item) => (
+                  <CommandItem key={item.href} onSelect={() => run(() => router.push(item.href))}>
+                    <item.icon aria-hidden />
+                    {item.title}
+                  </CommandItem>
+                ))}
+            </CommandGroup>
+            <CommandSeparator />
+            <CommandGroup heading={t.theme}>
+              <CommandItem onSelect={() => run(() => setTheme("light"))}>
+                <Sun aria-hidden />
+                {t.light}
+              </CommandItem>
+              <CommandItem onSelect={() => run(() => setTheme("dark"))}>
+                <Moon aria-hidden />
+                {t.dark}
+              </CommandItem>
+              <CommandItem onSelect={() => run(() => setTheme("system"))}>
+                <Monitor aria-hidden />
+                {t.system}
+              </CommandItem>
+            </CommandGroup>
+          </CommandList>
+        </Command>
       </CommandDialog>
     </>
   )
