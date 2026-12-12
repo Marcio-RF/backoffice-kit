@@ -38,7 +38,7 @@ Abaixo de 768px (o **Celular**) o kit muda de forma: a tabela vira uma **Lista d
 
 Nada aberto a partir de uma listagem a desmonta (ADR 0002, que vem do ADR-0009 do Donna ERP).
 
-> **Em construção na v0.4.0** (#24, ADR 0003): o Detalhe passa a abrir **em página dentro do shell** (`presentation="page"`), com a sidebar, o breadcrumb com a trilha e a pesquisa à vista; a lista fica montada e escondida e volta igual; o scroll infinito pausa com a lista escondida; lista e Detalhe ocupam a área de trabalho inteira. O que está abaixo descreve a v0.3.0. Os padrões de tela estão em [`docs/padroes/`](docs/padroes/README.md).
+> **Em construção na v0.4.0** (#24, ADR 0003): o Detalhe passa a abrir **em página dentro do shell** (`presentation="page"`), com a sidebar, o breadcrumb com a trilha e a pesquisa à vista; a lista fica montada e escondida e volta igual; o scroll infinito pausa com a lista escondida; lista e Detalhe ocupam a área de trabalho inteira. O que está abaixo descreve a v0.3.1. Os padrões de tela estão em [`docs/padroes/`](docs/padroes/README.md).
 
 **Scroll infinito.** A `DataTable` recebe `fetchPage({ cursor, query }) → { items, nextCursor, total, facets? }`. A pesquisa, os filtros e a ordenação correm no servidor. As listas pequenas continuam a poder passar `data`. As linhas são virtualizadas: só as visíveis existem na página. A próxima página é pedida quando falta uma tela para o fim, e o total fica no topo ("50 of 2,000 orders"). A pesquisa, os filtros e a ordenação vivem na URL (`q`, um parâmetro por coluna, `sort=coluna.asc|desc`), e mudar qualquer um deles volta ao topo.
 
@@ -75,6 +75,8 @@ app/(app)/orders/[id]/page.tsx            <RoutedPage backHref="/orders"><OrderD
 ```
 
 O conteúdo usa `RoutedDialogHeader`, `RoutedDialogTitle`, `RoutedDialogDescription`, `RoutedDialogBody` e `RoutedDialogFooter`, que se adaptam ao dialog ou à página. Navegar dentro (Pedido → Cliente) troca só o conteúdo: o ← volta um passo, e o × volta à lista. Num formulário, o foco vai para o primeiro campo, e `useRoutedDialogDirty(isDirty)` pergunta "Discard changes?" antes de fechar ou voltar. `useRoutedDialog()` dá `back` e `close` (com `{ force, refresh }`) a quem desenha a própria barra, como o Fluxo móvel.
+
+**O que mudou na v0.3.1:** o menu ⌘K abria com erro (`Cannot read properties of undefined (reading 'subscribe')`), porque o `CommandDialog` atual do shadcn já não envolve o conteúdo num `<Command>`. O `command-menu.tsx` passa a pôr o seu próprio `<Command>` dentro do `CommandDialog`. Quem instalou a v0.3.0 aplica a mesma mudança no seu `command-menu.tsx`.
 
 **O que mudou na v0.3.0 (breaking):**
 - sai o `DetailSheet`, substituído pelo Dialog roteado;
@@ -122,11 +124,11 @@ O projeto precisa de Next.js com App Router, Tailwind v4 e shadcn inicializado (
 
    ```json
    "registries": {
-     "@backoffice": "https://raw.githubusercontent.com/Marcio-RF/backoffice-kit/v0.3.0/public/r/{name}.json"
+     "@backoffice": "https://raw.githubusercontent.com/Marcio-RF/backoffice-kit/v0.3.1/public/r/{name}.json"
    }
    ```
 
-   O URL com a tag (`v0.3.0`) fixa a versão: o que instalar hoje é o que instalará amanhã. Quem quiser sempre a última versão troca `v0.3.0` por `main`, que serve direto o que for commitado em `public/r/`. Para testar mudanças antes do push, corra `pnpm dev` neste repositório e use `http://localhost:3000/r/{name}.json`.
+   O URL com a tag (`v0.3.1`) fixa a versão: o que instalar hoje é o que instalará amanhã. Quem quiser sempre a última versão troca `v0.3.1` por `main`, que serve direto o que for commitado em `public/r/`. Para testar mudanças antes do push, corra `pnpm dev` neste repositório e use `http://localhost:3000/r/{name}.json`.
 
 2. Instale o que precisar:
 
