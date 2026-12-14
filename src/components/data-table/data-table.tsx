@@ -48,10 +48,25 @@ export type Density = "comfortable" | "compact"
 /** Where a column's cell goes in a card on the Celular (below `md`). Columns without a slot stay out of the card. */
 export type CardSlot = "title" | "subtitle" | "status" | "value"
 
+/** Where a column goes in a Cartão com imagem (`cardVariant="media"`). */
+export type MediaSlot = "title" | "subtitle" | "signal" | "fact" | "actions"
+
+export type CardVariant = "default" | "media"
+
+export type CardImage = { src: string; alt: string }
+
 declare module "@tanstack/react-table" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TData extends RowData, TValue> {
     mobile?: CardSlot
+    /**
+     * Slot of the column in a Cartão com imagem. `signal` cells are called as plain functions (no hooks) and
+     * show only when they return something: the first two that do, in column order, are the card's signals.
+     * A `fact` is labelled with `meta.title`, at most three. `actions` sits over the image, outside the link.
+     */
+    card?: MediaSlot
+    /** For a `fact`: true switches its label and value to the warning tone. */
+    cardAlert?: (row: TData) => boolean
     /** Plain-text name of the column for menus (Sort by, column visibility) when `header` is not a string. */
     title?: string
   }
@@ -107,6 +122,10 @@ type CommonProps<TData> = {
    * The dialog zooms out of the row or card whose href it was opened at.
    */
   getRowHref?: (row: TData) => string
+  /** `"media"`: a Cartão com imagem on every screen (grid on desktop, horizontal on the Celular); no table. */
+  cardVariant?: CardVariant
+  /** Image of a record for `cardVariant="media"`; `null` shows the initials of the title. */
+  getImage?: (row: TData) => CardImage | null
   /** For lists without routes; `getRowHref` wins when both are given. */
   onRowClick?: (row: TData) => void
   /** Stable id of a record. Defaults to its `id` field, else its index. */
@@ -185,6 +204,27 @@ function useIsDesktop() {
   )
 }
 
+/** Grid of a Cartão com imagem list: columns of at least `mediaMin`, `mediaGap` apart. Keep in step with the CSS. */
+const mediaMin = 208
+const mediaGap = 16
+const mediaRowEstimate = 420
+const mediaCardEstimate = 150
+
+/** Width of the element in `ref`, followed while `on`; 0 until measured. */
+function useElementWidth(ref: React.RefObject<HTMLElement | null>, on: boolean) {
+  const [width, setWidth] = React.useState(0)
+  React.useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || !on) return
+    const update = () => setWidth(el.clientWidth)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref, on])
+  return width
+}
+
 /** Rows rendered before hydration, when the visible form is not known yet. */
 const unhydratedRows = 20
 
@@ -237,7 +277,8 @@ function useVirtualRows(
 }
 
 export function DataTable<TData>(props: DataTableProps<TData>) {
-  const { columns, label, toolbar, getRowHref, onRowClick, getRowId, emptyState, labels } = props
+  const { columns, label, toolbar, getRowHref, onRowClick, getRowId, emptyState, labels, getImage } = props
+  const media = props.cardVariant === "media"
   const t = mergeLabels(defaultDataTableLabels, labels)
   const server = !!props.fetchPage
   const columnIds = React.useMemo(
@@ -325,7 +366,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
   const status = server ? list.status : "idle"
 
   const visibleColumns = table.getVisibleLeafColumns()
-  const hasSlots = visibleColumns.some((c) => c.columnDef.meta?.mobile)
+  const hasSlots = visibleColumns.some((c) => (media ? c.columnDef.meta?.card : c.columnDef.meta?.mobile))
   // Without any slot, the first visible column that holds data becomes the title.
   const fallbackTitleId = hasSlots ? undefined : visibleColumns.find((c) => c.accessorFn)?.id
 
@@ -337,30 +378,56 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
     }
   }, [hasSlots, label])
 
-  const titleColumnId = visibleColumns.find((c) => c.columnDef.meta?.mobile === "title")?.id ?? fallbackTitleId
+  const titleColumnId =
+    visibleColumns.find((c) => (media ? c.columnDef.meta?.card : c.columnDef.meta?.mobile) === "title")?.id ??
+    fallbackTitleId
   const marks = server ? list.marks : {}
   const markLabel: Record<ItemMark, string> = { new: t.markNew, stale: t.markStale, deleted: t.markDeleted }
 
   const slotOf = (cell: Cell<TData, unknown>): CardSlot | undefined =>
     cell.column.columnDef.meta?.mobile ?? (cell.column.id === fallbackTitleId ? "title" : undefined)
+  const mediaSlotOf = (cell: Cell<TData, unknown>): MediaSlot | undefined =>
+    cell.column.columnDef.meta?.card ?? (cell.column.id === fallbackTitleId ? "title" : undefined)
 
   const isDesktop = useIsDesktop()
   const cardsRef = React.useRef<HTMLUListElement>(null)
   const bodyRef = React.useRef<HTMLTableSectionElement>(null)
   const regionRef = React.useRef<HTMLDivElement>(null)
-  const rowKey = React.useCallback((index: number) => rows[index]?.id ?? String(index), [rows])
+  // A Cartão com imagem list is virtualized by grid row: `perRow` records side by side.
+  const mediaWidth = useElementWidth(cardsRef, media)
+  const perRow = media && isDesktop ? Math.max(1, Math.floor((mediaWidth + mediaGap) / (mediaMin + mediaGap))) : 1
+  const rowKey = React.useCallback(
+    (index: number) => rows[index * (media ? perRow : 1)]?.id ?? String(index),
+    [rows, media, perRow],
+  )
   const rowHeight = density === "compact" ? 33 : 41
-  const cards = useVirtualRows(cardsRef, loaded, 72, isDesktop === null ? null : !isDesktop, rowKey)
-  const tableRows = useVirtualRows(bodyRef, loaded, rowHeight, isDesktop === null ? null : isDesktop, rowKey)
+  const cardRows = media ? Math.ceil(loaded / perRow) : loaded
+  const cards = useVirtualRows(
+    cardsRef,
+    cardRows,
+    media ? (isDesktop ? mediaRowEstimate : mediaCardEstimate) : 72,
+    isDesktop === null ? null : media || !isDesktop,
+    rowKey,
+  )
+  const tableRows = useVirtualRows(
+    bodyRef,
+    media ? 0 : loaded,
+    rowHeight,
+    isDesktop === null ? null : !media && isDesktop,
+    rowKey,
+  )
 
   // Ask for the next page when the rows on screen get within one screen of the end.
-  const visible = isDesktop ? tableRows : cards
+  const visible = isDesktop && !media ? tableRows : cards
   const { fetchNext } = list
+  // Index of the last record on screen (a media row holds `perRow` of them).
+  const lastRecord = media ? Math.min(loaded, (visible.last + 1) * perRow) - 1 : visible.last
   React.useEffect(() => {
     if (!server || visible.last < 0) return
-    const screen = Math.ceil(window.innerHeight / (isDesktop ? rowHeight : 72))
-    if (visible.last >= loaded - 1 - screen) fetchNext()
-  }, [server, visible.last, loaded, isDesktop, rowHeight, fetchNext, list.status])
+    const rowSize = media ? (isDesktop ? mediaRowEstimate : mediaCardEstimate) : isDesktop ? rowHeight : 72
+    const screen = Math.ceil(window.innerHeight / rowSize) * (media ? perRow : 1)
+    if (lastRecord >= loaded - 1 - screen) fetchNext()
+  }, [server, visible.last, lastRecord, loaded, isDesktop, media, perRow, rowHeight, fetchNext, list.status])
 
   // A new query starts at the top of the list.
   const shownKey = list.key
@@ -384,9 +451,11 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
   // On close, the record it came from gets the focus back (scrolled into view if needed).
   const rowsRef = React.useRef(rows)
   const visibleRef = React.useRef(visible)
+  const perRowRef = React.useRef(perRow)
   React.useLayoutEffect(() => {
     rowsRef.current = rows
     visibleRef.current = visible
+    perRowRef.current = perRow
   })
   React.useEffect(() => {
     if (!getRowHref) return
@@ -395,7 +464,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
       if (type !== "close") return
       const index = rowsRef.current.findIndex((r) => getRowHref(r.original) === href)
       if (index < 0) return
-      const container = window.matchMedia(desktopQuery).matches ? bodyRef.current : cardsRef.current
+      const container = window.matchMedia(desktopQuery).matches && !media ? bodyRef.current : cardsRef.current
       const focus = () => {
         const link = Array.from(container?.querySelectorAll<HTMLElement>("a[href]") ?? []).find(
           (a) => a.getAttribute("href") === href,
@@ -407,12 +476,12 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
         return true
       }
       if (focus()) return
-      visibleRef.current.scrollToIndex?.(index)
+      visibleRef.current.scrollToIndex?.(media ? Math.floor(index / perRowRef.current) : index)
       requestAnimationFrame(() => requestAnimationFrame(focus))
     }
     window.addEventListener(routedDialogEvent, onDialog)
     return () => window.removeEventListener(routedDialogEvent, onDialog)
-  }, [getRowHref])
+  }, [getRowHref, media])
 
   const hrefOf = (row: Row<TData>) => (getRowHref ? getRowHref(row.original) : undefined)
   const activate = (row: Row<TData>) => {
@@ -426,13 +495,14 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
   const position = React.useRef<ListPosition | null>(restored?.position ?? null)
   React.useEffect(() => {
     if (!server || isDesktop === null) return
-    const container = isDesktop ? bodyRef.current : cardsRef.current
+    const container = isDesktop && !media ? bodyRef.current : cardsRef.current
     let frame = 0
     const update = () => {
       for (const el of container?.querySelectorAll<HTMLElement>(":scope > [data-index]") ?? []) {
         const box = el.getBoundingClientRect()
         if (box.bottom > 0) {
-          position.current = { index: Number(el.dataset.index), offset: box.top }
+          // A media row stands for its first record.
+          position.current = { index: Number(el.dataset.first ?? el.dataset.index), offset: box.top }
           return
         }
       }
@@ -446,7 +516,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
       cancelAnimationFrame(frame)
       window.removeEventListener("scroll", onScroll)
     }
-  }, [server, isDesktop])
+  }, [server, isDesktop, media])
 
   // Leaving the screen: into the session cache, under the query it shows.
   const saveRef = React.useRef<() => void>(() => {})
@@ -504,14 +574,15 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
       return
     }
     if (!visibleRef.current.scrollToIndex) return
+    const target = media ? Math.floor(pending.index / perRowRef.current) : pending.index
     // The router scrolls a new page to the top right after it mounts: restore after that.
     let correct: ReturnType<typeof setTimeout> | undefined
     const start = setTimeout(() => {
-      visibleRef.current.scrollToIndex?.(pending.index, "start")
+      visibleRef.current.scrollToIndex?.(target, "start")
       // Once the virtualizer has placed it, put the record exactly where it was on screen.
       correct = setTimeout(() => {
-        const container = isDesktop ? bodyRef.current : cardsRef.current
-        const el = container?.querySelector<HTMLElement>(`:scope > [data-index="${pending.index}"]`)
+        const container = isDesktop && !media ? bodyRef.current : cardsRef.current
+        const el = container?.querySelector<HTMLElement>(`:scope > [data-index="${target}"]`)
         if (el) window.scrollBy(0, el.getBoundingClientRect().top - pending.offset)
         setPending(null)
       }, 120)
@@ -520,7 +591,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
       clearTimeout(start)
       clearTimeout(correct)
     }
-  }, [pending, isDesktop, server, loaded, list.status, list.nextCursor, fetchNext])
+  }, [pending, isDesktop, media, server, loaded, list.status, list.nextCursor, fetchNext])
 
   const busy = status === "refreshing" || status === "loading"
   const tail =
@@ -552,6 +623,67 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
           </>
         )}
       </p>
+      {media ? (
+        <div
+          // The same ref as the Celular's `ul`: only one of the two is ever rendered.
+          ref={cardsRef as unknown as React.RefObject<HTMLDivElement>}
+          role="list"
+          aria-label={label}
+          aria-busy={busy || undefined}
+          className={cn("transition-opacity", status === "refreshing" && "opacity-60")}
+          style={{ paddingTop: cards.before, paddingBottom: cards.after }}
+        >
+          {cards.items.map(({ index: r }) => (
+            <div
+              key={rows[r * perRow]?.id ?? r}
+              ref={cards.measure}
+              data-index={r}
+              data-first={r * perRow}
+              className="grid gap-x-4 pb-4"
+              style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${mediaMin}px, 1fr))` }}
+            >
+              {rows.slice(r * perRow, (r + 1) * perRow).map((row, i) => (
+                <MediaCard
+                  key={row.id}
+                  index={r * perRow + i}
+                  setSize={total}
+                  cells={row.getVisibleCells()}
+                  slotOf={mediaSlotOf}
+                  image={getImage?.(row.original) ?? null}
+                  mark={marks[row.id]}
+                  markLabel={markLabel}
+                  href={marks[row.id] === "deleted" ? undefined : hrefOf(row)}
+                  isOrigin={hrefOf(row) === origin}
+                  onClick={onRowClick && marks[row.id] !== "deleted" ? () => onRowClick(row.original) : undefined}
+                />
+              ))}
+            </div>
+          ))}
+          {tail === "skeleton" ? (
+            <div
+              aria-hidden
+              className="grid gap-4 pb-4"
+              style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${mediaMin}px, 1fr))` }}
+            >
+              {Array.from({ length: perRow * (status === "loading" ? 2 : 1) }, (_, i) => (
+                <Skeleton key={i} className="h-40 md:h-96" />
+              ))}
+            </div>
+          ) : null}
+          {tail === "error" ? (
+            <div role="listitem" className="flex min-h-24 items-center justify-center p-4 text-center">
+              {retry}
+            </div>
+          ) : null}
+          {tail === "empty" ? (
+            <div role="listitem" className="flex h-48 items-center justify-center text-center text-muted-foreground">
+              {emptyState ?? t.noResults}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {!media ? (
+        <>
       <ul
         ref={cardsRef}
         aria-label={label}
@@ -673,6 +805,8 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
           </TableBody>
         </Table>
       </div>
+        </>
+      ) : null}
     </div>
   )
 }
@@ -902,5 +1036,167 @@ function DataCard<TData>({
         </CardWrapper>
       </CardCellContext.Provider>
     </li>
+  )
+}
+
+const maxSignals = 2
+const maxFacts = 3
+
+function initialsOf(text: string) {
+  const words = text.split(/\s+/).filter(Boolean)
+  return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase()
+}
+
+/**
+ * A Cartão com imagem: image on top (5:4) with the `⋯` over it, then title, subtitle, up to two signals and
+ * up to three facts pinned to the bottom. On the Celular it lies down: a 112px image on the left.
+ * The whole card opens the record through a link stretched from the title; the `⋯` stays outside it.
+ */
+function MediaCard<TData>({
+  cells,
+  index,
+  setSize,
+  slotOf,
+  image,
+  mark,
+  markLabel,
+  href,
+  isOrigin,
+  onClick,
+}: {
+  cells: Cell<TData, unknown>[]
+  index: number
+  setSize: number
+  slotOf: (cell: Cell<TData, unknown>) => MediaSlot | undefined
+  image: CardImage | null
+  mark?: ItemMark
+  markLabel: Record<ItemMark, string>
+  href?: string
+  isOrigin: boolean
+  onClick?: () => void
+}) {
+  const inSlot = (name: MediaSlot) => cells.filter((c) => slotOf(c) === name)
+  const render = (c: Cell<TData, unknown>) => (
+    <React.Fragment key={c.id}>{flexRender(c.column.columnDef.cell, c.getContext())}</React.Fragment>
+  )
+  const title = inSlot("title")
+  const subtitle = inSlot("subtitle")
+  const actions = inSlot("actions")
+  const facts = inSlot("fact").slice(0, maxFacts)
+  // Signals are cells that return something; a plain call is how to know. They cannot use hooks.
+  const signals = inSlot("signal")
+    .map((c) => {
+      const def = c.column.columnDef.cell
+      return { id: c.id, content: typeof def === "function" ? (def as (ctx: unknown) => React.ReactNode)(c.getContext()) : def }
+    })
+    .filter((s) => s.content != null && s.content !== false)
+    .slice(0, maxSignals)
+
+  const titleText = title
+    .map((c) => String(c.getValue() ?? ""))
+    .join(" ")
+    .trim()
+  const stretched =
+    "rounded-sm outline-none after:absolute after:inset-0 after:z-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset focus-visible:after:rounded-lg"
+  const titleContent = <CardCellContext.Provider value>{title.map(render)}</CardCellContext.Provider>
+
+  return (
+    <Zoom href={href} isOrigin={isOrigin}>
+      <div
+        role="listitem"
+        data-slot="media-card"
+        data-mark={mark}
+        aria-setsize={setSize}
+        aria-posinset={index + 1}
+        className={cn(
+          "group/media relative flex min-w-0 flex-row overflow-hidden rounded-lg border bg-card md:flex-col",
+          "motion-safe:transition-[box-shadow,translate] motion-safe:duration-200",
+          "motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-[0_8px_20px_-6px_rgb(0_0_0/0.18)]",
+          mark && markRow[mark],
+        )}
+      >
+        <div
+          data-slot="card-image"
+          data-initials={image ? undefined : ""}
+          className="relative w-28 shrink-0 self-stretch overflow-hidden bg-muted md:aspect-[5/4] md:w-full md:self-auto"
+        >
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element -- the record's own image, any origin
+            <img
+              src={image.src}
+              alt={image.alt}
+              loading="lazy"
+              className="absolute inset-0 size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/media:scale-105"
+            />
+          ) : (
+            <span
+              aria-hidden
+              className="absolute inset-0 flex items-center justify-center text-3xl font-semibold text-muted-foreground motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/media:scale-105 md:text-5xl"
+            >
+              {initialsOf(titleText)}
+            </span>
+          )}
+        </div>
+        {actions.length ? (
+          <div data-slot="card-actions" className="absolute top-1 left-1 z-10 md:top-2 md:right-2 md:left-auto">
+            <CardCellContext.Provider value={false}>{actions.map(render)}</CardCellContext.Provider>
+          </div>
+        ) : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 md:p-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span data-slot="card-title" className="min-w-0 truncate text-base font-semibold">
+              {href ? (
+                <Link href={href} className={stretched}>
+                  {titleContent}
+                </Link>
+              ) : onClick ? (
+                <button type="button" onClick={onClick} className={cn(stretched, "max-w-full text-left")}>
+                  {titleContent}
+                </button>
+              ) : (
+                titleContent
+              )}
+            </span>
+            {mark ? <RowMark mark={mark} label={markLabel} /> : null}
+          </div>
+          {subtitle.length ? (
+            <span data-slot="card-subtitle" className="truncate text-muted-foreground">
+              <CardCellContext.Provider value>{subtitle.map(render)}</CardCellContext.Provider>
+            </span>
+          ) : null}
+          {signals.length ? (
+            <div data-slot="card-signals" className="flex flex-wrap gap-1.5">
+              {signals.map((s) => (
+                <span key={s.id} data-slot="card-signal">
+                  {s.content}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {facts.length ? (
+            <dl className="mt-auto flex flex-col gap-1 border-t pt-2 text-sm">
+              {facts.map((c) => {
+                const alert = c.column.columnDef.meta?.cardAlert?.(c.row.original)
+                const header = c.column.columnDef.header
+                const name = c.column.columnDef.meta?.title ?? (typeof header === "string" ? header : c.column.id)
+                return (
+                  <div
+                    key={c.id}
+                    data-slot="card-fact"
+                    data-alert={alert ? "" : undefined}
+                    className={cn("flex items-baseline justify-between gap-3", alert && "text-warning")}
+                  >
+                    <dt className={cn("truncate", !alert && "text-muted-foreground")}>{name}</dt>
+                    <dd className="shrink-0 font-medium tabular-nums">
+                      <CardCellContext.Provider value>{render(c)}</CardCellContext.Provider>
+                    </dd>
+                  </div>
+                )
+              })}
+            </dl>
+          ) : null}
+        </div>
+      </div>
+    </Zoom>
   )
 }

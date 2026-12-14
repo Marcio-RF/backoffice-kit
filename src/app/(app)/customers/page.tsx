@@ -1,33 +1,21 @@
-import { Upload, UserPlus, Users } from "lucide-react"
 import type { Metadata } from "next"
+import { Suspense } from "react"
 
-import { EmptyState } from "@/components/empty-state"
+import { TableSkeleton } from "@/components/data-table/table-skeleton"
 import { PageContainer, PageHeader } from "@/components/shell/page-header"
-import { Button } from "@/components/ui/button"
+
+import { CustomersTable } from "./customers-table"
 
 export const metadata: Metadata = { title: "Customers" }
 
 export default function CustomersPage() {
   return (
-    <PageContainer>
+    // The grid fills the work area: no cap on the width.
+    <PageContainer className="max-w-none">
       <PageHeader title="Customers" description="People who have placed at least one order." />
-      <EmptyState
-        icon={Users}
-        title="No customers yet"
-        description="Customers appear here after their first order. You can also import an existing list."
-        action={
-          <div className="flex gap-2">
-            <Button variant="outline">
-              <Upload aria-hidden />
-              Import CSV
-            </Button>
-            <Button>
-              <UserPlus aria-hidden />
-              Add customer
-            </Button>
-          </div>
-        }
-      />
+      <Suspense fallback={<TableSkeleton />}>
+        <CustomersTable />
+      </Suspense>
     </PageContainer>
   )
 }
