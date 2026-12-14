@@ -22,8 +22,31 @@ export function PageHeader({
   )
 }
 
-export function PageContainer({ children, className }: { children: React.ReactNode; className?: string }) {
+/**
+ * The page's content area. `"full"` (default) uses the whole workspace beside the sidebar
+ * (ADR 0003); `"readable"` keeps a centred column of up to ~1.120px, for reading lists
+ * such as logs and timelines.
+ */
+export function PageContainer({
+  children,
+  className,
+  width = "full",
+}: {
+  children: React.ReactNode
+  className?: string
+  width?: "full" | "readable"
+}) {
   return (
-    <div className={cn("mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 p-4 md:p-6", className)}>{children}</div>
+    <div
+      data-slot="page-container"
+      data-width={width}
+      className={cn(
+        "flex w-full flex-1 flex-col gap-6 p-4 md:p-6",
+        width === "readable" && "mx-auto max-w-[1120px]",
+        className,
+      )}
+    >
+      {children}
+    </div>
   )
 }
