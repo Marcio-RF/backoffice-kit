@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Customers" }
 export default function CustomersPage() {
   return (
     // The grid fills the work area: no cap on the width.
-    <PageContainer className="max-w-none">
+    <PageContainer>
       <PageHeader title="Customers" description="People who have placed at least one order." />
       <Suspense fallback={<TableSkeleton />}>
         <CustomersTable />
