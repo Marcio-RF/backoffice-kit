@@ -78,15 +78,15 @@ test.describe("Customers at 1440px is a grid of cards with image", () => {
   test("the actions menu opens without opening the record", async ({ page }) => {
     await page.goto("/customers")
     const card = cards(page).first()
-    await card.getByRole("button", { name: /^Actions for/ }).click()
-    await expect(page.getByRole("menuitem", { name: "View details" })).toBeVisible()
-    await expect(page).toHaveURL(/\/customers$/)
-    const link = card.getByRole("link")
-    const button = (await card.getByRole("button", { name: /^Actions for/ }).boundingBox())!
+    const trigger = card.getByRole("button", { name: /^Actions for/ })
+    const button = (await trigger.boundingBox())!
     const image = (await card.locator("[data-slot='card-image']").boundingBox())!
     expect(button.y).toBeGreaterThanOrEqual(image.y)
     expect(button.y + button.height).toBeLessThanOrEqual(image.y + image.height)
-    await expect(link).toHaveCount(1)
+    await expect(card.getByRole("link").getByRole("button")).toHaveCount(0)
+    await trigger.click()
+    await expect(page.getByRole("menuitem", { name: "View details" })).toBeVisible()
+    await expect(page).toHaveURL(/\/customers$/)
   })
 
   test("hover zooms the image and lifts the card", async ({ page }) => {
@@ -94,9 +94,10 @@ test.describe("Customers at 1440px is a grid of cards with image", () => {
     const card = cards(page).first()
     await card.hover()
     await expect
-      .poll(() => card.locator("[data-slot='card-image'] > *").first().evaluate((el) => getComputedStyle(el).transform))
-      .not.toBe("none")
-    await expect.poll(() => card.evaluate((el) => getComputedStyle(el.firstElementChild!).boxShadow)).not.toBe("none")
+      .poll(() => card.locator("[data-slot='card-image'] > *").first().evaluate((el) => getComputedStyle(el).scale))
+      .toBe("1.05")
+    await expect.poll(() => card.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none")
+    await expect.poll(() => card.evaluate((el) => getComputedStyle(el).translate)).not.toBe("none")
   })
 
   test("with reduced motion nothing moves on hover", async ({ page }) => {
@@ -105,7 +106,8 @@ test.describe("Customers at 1440px is a grid of cards with image", () => {
     const card = cards(page).first()
     await card.hover()
     await page.waitForTimeout(400)
-    expect(await card.locator("[data-slot='card-image'] > *").first().evaluate((el) => getComputedStyle(el).transform)).toBe("none")
+    expect(await card.locator("[data-slot='card-image'] > *").first().evaluate((el) => getComputedStyle(el).scale)).toBe("none")
+    expect(await card.evaluate((el) => getComputedStyle(el).boxShadow)).toBe("none")
   })
 
   test("scrolling loads more customers", async ({ page }) => {
