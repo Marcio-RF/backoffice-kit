@@ -562,7 +562,7 @@ export function RoutedPage({
       <section
         aria-labelledby={titleId}
         data-slot="routed-page"
-        className={cn("mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-4 md:p-6", className)}
+        className={cn("flex w-full flex-1 flex-col px-4 pt-4 md:p-6", className)}
       >
         {children}
       </section>

@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Settings" }
 
 export default function SettingsPage() {
   return (
-    <PageContainer className="max-w-5xl">
+    <PageContainer width="readable">
       <PageHeader title="Settings" description="Workspace details shown on invoices and emails." />
       <FormSection title="Workspace" description="Your company name and the address customers reply to.">
         <form className="flex flex-col gap-6">
