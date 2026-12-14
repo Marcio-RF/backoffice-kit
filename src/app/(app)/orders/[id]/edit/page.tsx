@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Edit order" }
 
 export default async function EditOrderPage({ params }: PageProps<"/orders/[id]/edit">) {
   return (
-    <RoutedPage backHref="/orders" className="max-w-5xl">
+    <RoutedPage backHref="/orders">
       <Suspense fallback={<OrderDetailSkeleton />}>
         <EditOrder params={params} />
       </Suspense>
