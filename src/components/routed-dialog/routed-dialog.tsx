@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { useBreadcrumbTrailValue } from "@/lib/breadcrumb-trail"
 import { mergeLabels } from "@/lib/labels"
 import { dispatchRoutedDialogEvent, routedTransitionName } from "@/lib/routed"
 import { cn } from "@/lib/utils"
@@ -238,10 +239,15 @@ function Host({
 
   const page = open && presentation === "page"
   const previousPath = depth > 1 ? steps[depth - 2] : ""
+  // The declared trail (useBreadcrumbTrail) names the ← when its previous item is where the ← goes;
+  // else the title read from that screen does.
+  const trail = useBreadcrumbTrailValue()
+  const trailPrevious = trail && trail.length > 1 ? trail[trail.length - 2] : undefined
+  const previousHref = previousPath || listPath || "/"
   const previous = page
     ? {
-        href: previousPath || listPath || "/",
-        label: titles[previousPath || listPath || ""],
+        href: previousHref,
+        label: (trailPrevious?.href === previousHref ? trailPrevious.label : undefined) ?? titles[previousHref],
       }
     : undefined
 
