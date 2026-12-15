@@ -1,5 +1,8 @@
+"use client"
+
 import type * as React from "react"
 
+import { useRoutedImageFlight } from "@/components/routed-dialog/routed-dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 
@@ -39,9 +42,11 @@ export function RecordHeroImage({
   children?: React.ReactNode
   className?: string
 }) {
+  const flight = useRoutedImageFlight()
   return (
     <div
       data-slot="record-hero-image"
+      style={flight.style}
       data-record-id={recordId}
       data-initials={src ? undefined : ""}
       className={cn(

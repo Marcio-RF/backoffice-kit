@@ -36,7 +36,7 @@ export const defaultSiteHeaderLabels: SiteHeaderLabels = {
 export function SiteHeader({ labels }: { labels?: Partial<SiteHeaderLabels> }) {
   const t = mergeLabels(defaultSiteHeaderLabels, labels);
   return (
-    <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background/90 px-4 backdrop-blur md:rounded-t-xl">
+    <header data-slot="site-header" className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background/90 px-4 backdrop-blur md:rounded-t-xl">
       <SidebarTrigger className="-ml-1" />
       <Separator
         orientation="vertical"

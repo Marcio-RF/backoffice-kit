@@ -208,20 +208,173 @@
   }
 }
 
-/* Dialog roteado: the row or card zooms into the dialog and back; content inside crossfades. */
+/*
+ * Movimento de lista e Detalhe (docs/padroes/movimento.md). The shell stays still, with names of its own;
+ * the card is a window that grows into the page; one image flies; steps slide by direction.
+ */
+[data-slot="sidebar-container"] {
+  view-transition-name: shell-sidebar;
+  view-transition-class: shell-still;
+}
+[data-slot="site-header"] {
+  view-transition-name: shell-header;
+  view-transition-class: shell-still;
+}
+::view-transition-group(.shell-still) {
+  animation: none;
+}
+::view-transition-old(.shell-still) {
+  display: none;
+}
+::view-transition-new(.shell-still) {
+  animation: none;
+}
+
+/* Open (up to 900 ms in all) and back (~340 ms): the content is revealed, never stretched. */
 ::view-transition-group(.routed-zoom) {
-  animation-duration: 250ms;
+  animation-duration: 420ms;
   animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
-::view-transition-group(.routed-fade),
-::view-transition-old(.routed-fade),
-::view-transition-new(.routed-fade) {
-  animation-duration: 150ms;
+::view-transition-group(.routed-zoom-back) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
+::view-transition-old(.routed-zoom),
+::view-transition-old(.routed-zoom-back) {
+  animation-duration: 160ms;
+}
+::view-transition-new(.routed-zoom),
+::view-transition-new(.routed-zoom-back) {
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+  animation-duration: 200ms;
+}
+/* One image travels: the old one gives way at once (two crops of a face would show as two). */
+::view-transition-group(.routed-image) {
+  animation-duration: 520ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-group(.routed-image-back) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-old(.routed-image),
+::view-transition-old(.routed-image-back) {
+  animation: none;
+  opacity: 0;
+}
+::view-transition-new(.routed-image),
+::view-transition-new(.routed-image-back) {
+  animation: none;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Between Detalhes: forward enters from the right, back from the left; the old screen leaves at once. */
+::view-transition-group(.routed-step) {
+  animation-duration: 280ms;
+}
+::view-transition-old(.routed-step) {
+  animation: none;
+  opacity: 0;
+}
+:root[data-routed-dir="forward"]::view-transition-new(.routed-step) {
+  animation: routed-step-in 280ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+:root[data-routed-dir="back"]::view-transition-new(.routed-step) {
+  animation: routed-step-in-back 280ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@keyframes routed-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes routed-step-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+/* Filter, sort, search: who stays walks to its new place, who leaves fades first, who arrives comes after. */
+::view-transition-group(.routed-row-move) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-old(.routed-row-out) {
+  animation: routed-row-out 120ms ease-out both;
+}
+::view-transition-new(.routed-row-in) {
+  animation: routed-row-in 180ms ease-out 120ms both;
+}
+@keyframes routed-row-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes routed-row-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The Detalhe is assembled around the image, only when it opens (the frame has `data-entering` for 900 ms). */
+@keyframes routed-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes routed-enter-fade {
+  from {
+    opacity: 0;
+  }
+}
+[data-slot="routed-dialog"][data-entering] [data-slot="routed-dialog-header"] {
+  animation: routed-enter 360ms cubic-bezier(0.2, 0, 0, 1) 120ms both;
+}
+[data-slot="routed-dialog"][data-entering] [data-slot="routed-dialog-body"] > * {
+  animation: routed-enter 360ms cubic-bezier(0.2, 0, 0, 1) calc(200ms + var(--enter, 0) * 60ms) both;
+}
+[data-slot="routed-dialog"][data-entering] [data-slot="routed-dialog-body"] > :nth-child(2) {
+  --enter: 1;
+}
+[data-slot="routed-dialog"][data-entering] [data-slot="routed-dialog-body"] > :nth-child(3) {
+  --enter: 2;
+}
+[data-slot="routed-dialog"][data-entering] [data-slot="routed-dialog-body"] > :nth-child(4) {
+  --enter: 3;
+}
+[data-slot="routed-dialog"][data-entering] [data-slot="routed-dialog-body"] > :nth-child(n + 5) {
+  --enter: 4;
+}
+
+/* The record the Detalhe was closed from lights up once. */
+@keyframes routed-lit {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    background-color: transparent;
+  }
+  35% {
+    box-shadow: 0 0 0 3px var(--ring);
+    background-color: color-mix(in oklab, var(--primary) 10%, transparent);
+  }
+}
+[data-lit] {
+  animation: routed-lit 900ms ease-out 200ms both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+  [data-slot="routed-dialog"][data-entering] [data-slot="routed-dialog-header"],
+  [data-slot="routed-dialog"][data-entering] [data-slot="routed-dialog-body"] > * {
+    animation-name: routed-enter-fade;
   }
 }

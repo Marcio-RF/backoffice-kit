@@ -25,6 +25,7 @@ import {
   RoutedDialogBody,
   RoutedDialogFooter,
   RoutedDialogHeader,
+  RoutedDialogHighlight,
   RoutedDialogTitle,
 } from "@/components/routed-dialog/routed-dialog"
 import { StatusBadge } from "@/components/status-badge"
@@ -418,7 +419,8 @@ export function CustomerDetailSkeleton() {
   return (
     <RoutedDialogHeader>
       <div className="flex flex-col gap-4 md:flex-row md:gap-6">
-        <Skeleton className="aspect-[4/3] w-full rounded-xl md:aspect-square md:w-[248px]" />
+        {/* The destaque is already there, with the card's image, for it to fly to. */}
+        <RoutedDialogHighlight className="aspect-[4/3] w-full rounded-xl md:aspect-square md:w-[248px]" />
         <div className="flex flex-1 flex-col gap-3">
           <Skeleton className="h-10 w-64" />
           <Skeleton className="h-4 w-48" />
