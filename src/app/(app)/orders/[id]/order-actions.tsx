@@ -23,7 +23,7 @@ export function OrderActions({ id }: { id: string }) {
     toast.success(`${id} deleted`)
     // The list keeps the row, marked as deleted, until the next search.
     markItemChanged("orders", id)
-    if (frame.mode === "dialog") frame.close({ force: true })
+    if (frame.routed) frame.close({ force: true })
     else router.push("/orders")
   }
 

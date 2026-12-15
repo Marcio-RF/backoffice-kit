@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Customer" }
 
 export default function CustomerPage({ params }: PageProps<"/customers/[id]">) {
   return (
-    <RoutedPage backHref="/customers">
+    <RoutedPage backHref="/customers" backLabel="Customers">
       <Suspense fallback={<OrderDetailSkeleton />}>
         <CustomerDetail params={params} />
       </Suspense>

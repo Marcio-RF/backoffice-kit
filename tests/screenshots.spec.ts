@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
+import { detailOf } from "./support/detail"
+
 const OUT = "docs/screenshots"
 const schemes = ["light", "dark"] as const
 
@@ -45,7 +47,7 @@ for (const scheme of schemes) {
       test(`mobile-detail-${scheme}`, async ({ page }) => {
         await page.goto("/orders")
         await page.getByRole("list", { name: "Orders" }).getByRole("link").first().click()
-        await expect(page.getByRole("dialog")).toBeVisible()
+        await expect(detailOf(page)).toBeVisible()
         await shot(page, "mobile-detail", scheme)
       })
 
@@ -58,7 +60,7 @@ for (const scheme of schemes) {
       test(`mobile-edit-order-${scheme}`, async ({ page }) => {
         await page.goto("/orders")
         await page.getByRole("list", { name: "Orders" }).getByRole("link").first().click()
-        await page.getByRole("dialog").getByRole("link", { name: "Edit" }).click()
+        await detailOf(page).getByRole("link", { name: "Edit" }).click()
         await expect(page.getByLabel("Full name")).toBeFocused()
         await shot(page, "mobile-edit-order", scheme)
       })
@@ -97,8 +99,8 @@ for (const scheme of schemes) {
         test.skip(scheme === "dark", "not published")
         await page.goto("/orders")
         await page.getByRole("table", { name: "Orders" }).getByRole("row").nth(1).click()
-        await expect(page.getByRole("dialog")).toBeVisible()
-        await page.getByRole("dialog").getByRole("link", { name: "Edit" }).click()
+        await expect(detailOf(page)).toBeVisible()
+        await detailOf(page).getByRole("link", { name: "Edit" }).click()
         await expect(page.getByLabel("Full name")).toBeFocused()
         await shot(page, "orders-dialog", scheme)
       })
@@ -107,7 +109,7 @@ for (const scheme of schemes) {
         test.skip(scheme === "light", "not published")
         await page.goto("/orders")
         await page.getByRole("table", { name: "Orders" }).getByRole("row").nth(1).click()
-        await expect(page.getByRole("dialog")).toBeVisible()
+        await expect(detailOf(page)).toBeVisible()
         await shot(page, "order-sheet", scheme)
       })
     })

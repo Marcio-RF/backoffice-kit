@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test"
 
+import { detailOf } from "./support/detail"
+
 test.describe("Orders at 375px shows the card list", () => {
   test("cards are visible and the table is not", async ({ page }) => {
     await page.goto("/orders")
@@ -44,7 +46,7 @@ test.describe("Orders at 375px shows the card list", () => {
     const card = page.getByRole("list", { name: "Orders" }).getByRole("listitem").first()
     const id = (await card.locator("[data-slot='card-subtitle']").innerText()).match(/ORD-\d+/)![0]
     await card.getByRole("link").click()
-    await expect(page.getByRole("dialog")).toContainText(id)
+    await expect(detailOf(page)).toContainText(id)
   })
 
   test("search filters the cards", async ({ page }) => {
