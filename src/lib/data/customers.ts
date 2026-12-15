@@ -21,11 +21,6 @@ export const referenceDate = Date.UTC(2026, 10, 16)
 
 export const customerHref = (customer: Pick<Customer, "id">) => `/customers/${customer.id}`
 
-export function initials(name: string) {
-  const words = name.split(/\s+/).filter(Boolean)
-  return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase()
-}
-
 /** Stable small number out of a string, so the fake flags don't change between requests. */
 export function hash(text: string) {
   let h = 7

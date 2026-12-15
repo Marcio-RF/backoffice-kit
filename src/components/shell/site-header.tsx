@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { useBreadcrumbTrailValue } from "@/lib/breadcrumb-trail";
+import { joinCrumbs, useBreadcrumbTrailValue } from "@/lib/breadcrumb-trail";
 import { segmentLabels } from "@/lib/nav";
 import { mergeLabels } from "@/lib/labels";
 
@@ -55,18 +55,17 @@ export function SiteHeader({ labels }: { labels?: Partial<SiteHeaderLabels> }) {
 
 function Crumbs({ overview }: { overview: string }) {
   const pathname = usePathname();
-  // A Detalhe that declares its trail (useBreadcrumbTrail) decides; otherwise the path does.
+  // A Detalhe that declares its trail (useBreadcrumbTrail) is joined to the path; without one the path decides.
   const trail = useBreadcrumbTrailValue();
   const segments = pathname.split("/").filter(Boolean);
-  const crumbs = [
+  const crumbs = joinCrumbs(
     { href: "/", label: overview },
-    ...(trail
-      ? trail.map((c, i) => ({ href: c.href ?? `#${i}`, label: c.label }))
-      : segments.map((s, i) => ({
-          href: `/${segments.slice(0, i + 1).join("/")}`,
-          label: segmentLabels[s] ?? s,
-        }))),
-  ];
+    segments.map((s, i) => ({
+      href: `/${segments.slice(0, i + 1).join("/")}`,
+      label: segmentLabels[s] ?? s,
+    })),
+    trail,
+  );
 
   return (
     <Breadcrumb>
@@ -74,7 +73,7 @@ function Crumbs({ overview }: { overview: string }) {
         {crumbs.map((c, i) => {
           const last = i === crumbs.length - 1;
           return (
-            <Fragment key={c.href}>
+            <Fragment key={`${i}-${c.label}`}>
               {i > 0 ? (
                 <BreadcrumbSeparator className="hidden md:block" />
               ) : null}
@@ -83,6 +82,8 @@ function Crumbs({ overview }: { overview: string }) {
               >
                 {last ? (
                   <BreadcrumbPage>{c.label}</BreadcrumbPage>
+                ) : !c.href ? (
+                  <span>{c.label}</span>
                 ) : (
                   <BreadcrumbLink asChild>
                     <Link href={c.href}>{c.label}</Link>

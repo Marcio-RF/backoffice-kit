@@ -40,7 +40,7 @@ test.describe("Ficha de registo at 1280px", () => {
     page,
   }) => {
     await openFromList(page)
-    const image = hero(page).locator("[data-slot='record-hero-image']")
+    const image = hero(page).locator("[data-slot='routed-dialog-highlight']")
     const box = (await image.boundingBox())!
     expect(box.width).toBeCloseTo(248, 0)
     expect(box.height).toBeCloseTo(248, 0)
@@ -62,7 +62,7 @@ test.describe("Ficha de registo at 1280px", () => {
     await noPhoto.first().getByRole("link").click()
     await expect(detailOf(page)).toBeVisible()
     await expect(tabs(page)).toBeVisible()
-    await expect(hero(page).locator("[data-slot='record-hero-image'][data-initials]")).toBeVisible()
+    await expect(hero(page).locator("[data-slot='routed-dialog-highlight'][data-initials]")).toBeVisible()
     await expect(hero(page).getByRole("button", { name: "Add photo" })).toBeVisible()
   })
 
@@ -167,7 +167,7 @@ test.describe("Ficha de registo at 1280px", () => {
 test.describe("Ficha de registo at 375px", () => {
   test("the photo becomes a wide strip at the top", async ({ page }) => {
     await openFromList(page)
-    const image = (await hero(page).locator("[data-slot='record-hero-image']").boundingBox())!
+    const image = (await hero(page).locator("[data-slot='routed-dialog-highlight']").boundingBox())!
     const frame = (await detailOf(page).boundingBox())!
     expect(image.width).toBeGreaterThan(330)
     expect(image.width / image.height).toBeCloseTo(4 / 3, 1)

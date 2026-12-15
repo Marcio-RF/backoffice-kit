@@ -39,13 +39,18 @@ import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { initialsOf } from "@/lib/initials"
 import { mergeLabels } from "@/lib/labels"
 import {
   type RoutedDialogEventDetail,
+  clearTransitionName,
   rememberRoutedImage,
   routedDialogEvent,
+  routedHrefAttribute,
+  routedImageAttribute,
   routedImageName,
   routedTransitionName,
+  setTransitionName,
 } from "@/lib/routed"
 import { cn } from "@/lib/utils"
 
@@ -418,7 +423,9 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
   const status = server ? list.status : "idle"
 
   const visibleColumns = table.getVisibleLeafColumns()
-  const hasSlots = visibleColumns.some((c) => (media ? c.columnDef.meta?.card : c.columnDef.meta?.mobile))
+  const slotMeta = (c: { columnDef: { meta?: { card?: unknown; mobile?: unknown } } }) =>
+    media ? c.columnDef.meta?.card : c.columnDef.meta?.mobile
+  const hasSlots = visibleColumns.some((c) => slotMeta(c))
   // Without any slot, the first visible column that holds data becomes the title.
   const fallbackTitleId = hasSlots ? undefined : visibleColumns.find((c) => c.accessorFn)?.id
 
@@ -431,7 +438,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
   }, [hasSlots, label])
 
   const titleColumnId =
-    visibleColumns.find((c) => (media ? c.columnDef.meta?.card : c.columnDef.meta?.mobile) === "title")?.id ??
+    visibleColumns.find((c) => slotMeta(c) === "title")?.id ??
     fallbackTitleId
   const marks = server ? list.marks : {}
   const markLabel: Record<ItemMark, string> = { new: t.markNew, stale: t.markStale, deleted: t.markDeleted }
@@ -447,41 +454,41 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
   const regionRef = React.useRef<HTMLDivElement>(null)
   // A Cartão com imagem list is virtualized by grid row: `perRow` records side by side.
   const mediaWidth = useElementWidth(cardsRef, media)
+  // Records side by side in a row of cards: 1 everywhere but a Cartão com imagem on the desktop.
   const perRow = media && isDesktop ? Math.max(1, Math.floor((mediaWidth + mediaGap) / (mediaMin + mediaGap))) : 1
-  const rowKey = React.useCallback(
-    (index: number) => rows[index * (media ? perRow : 1)]?.id ?? String(index),
-    [rows, media, perRow],
-  )
+  const rowKey = React.useCallback((index: number) => rows[index * perRow]?.id ?? String(index), [rows, perRow])
   const rowHeight = density === "compact" ? 33 : 41
-  const cardRows = media ? Math.ceil(loaded / perRow) : loaded
+  // Which of the two lists is on screen: the table (desktop, no media) or the cards.
+  const isTable = !!isDesktop && !media
+  const scroller = isTable ? bodyRef : cardsRef
+  const cardEstimate = media ? (isDesktop ? mediaRowEstimate : mediaCardEstimate) : 72
   const cards = useVirtualRows(
     cardsRef,
-    cardRows,
-    media ? (isDesktop ? mediaRowEstimate : mediaCardEstimate) : 72,
-    isDesktop === null ? null : media || !isDesktop,
+    Math.ceil(loaded / perRow),
+    cardEstimate,
+    isDesktop === null ? null : !isTable,
     rowKey,
   )
   const tableRows = useVirtualRows(
     bodyRef,
     media ? 0 : loaded,
     rowHeight,
-    isDesktop === null ? null : !media && isDesktop,
+    isDesktop === null ? null : isTable,
     rowKey,
   )
 
   // Ask for the next page when the rows on screen get within one screen of the end.
-  const visible = isDesktop && !media ? tableRows : cards
+  const visible = isTable ? tableRows : cards
   const { fetchNext } = list
   // Index of the last record on screen (a media row holds `perRow` of them).
-  const lastRecord = media ? Math.min(loaded, (visible.last + 1) * perRow) - 1 : visible.last
+  const lastRecord = Math.min(loaded, (visible.last + 1) * perRow) - 1
   React.useEffect(() => {
     if (!server || visible.last < 0) return
     // Hidden under a Detalhe in page presentation: nothing on screen asks for more.
     if (!isShown(regionRef.current)) return
-    const rowSize = media ? (isDesktop ? mediaRowEstimate : mediaCardEstimate) : isDesktop ? rowHeight : 72
-    const screen = Math.ceil(window.innerHeight / rowSize) * (media ? perRow : 1)
+    const screen = Math.ceil(window.innerHeight / (isTable ? rowHeight : cardEstimate)) * perRow
     if (lastRecord >= loaded - 1 - screen) fetchNext()
-  }, [server, visible.last, lastRecord, loaded, isDesktop, media, perRow, rowHeight, fetchNext, list.status])
+  }, [server, visible.last, lastRecord, loaded, isTable, cardEstimate, perRow, rowHeight, fetchNext, list.status])
 
   // A new query starts at the top of the list.
   const shownKey = list.key
@@ -528,7 +535,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
       }, litFor)
       const index = rowsRef.current.findIndex((r) => getRowHref(r.original) === href)
       if (index < 0) return
-      const container = window.matchMedia(desktopQuery).matches && !media ? bodyRef.current : cardsRef.current
+      const container = (window.matchMedia(desktopQuery).matches && !media ? bodyRef : cardsRef).current
       const focus = () => {
         const link = Array.from(container?.querySelectorAll<HTMLElement>("a[href]") ?? []).find(
           (a) => a.getAttribute("href") === href,
@@ -544,7 +551,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
       // back: let the rows for that place render before scrolling anywhere else.
       setTimeout(() => {
         if (focus()) return
-        visibleRef.current.scrollToIndex?.(media ? Math.floor(index / perRowRef.current) : index)
+        visibleRef.current.scrollToIndex?.(Math.floor(index / perRowRef.current))
         requestAnimationFrame(() => requestAnimationFrame(focus))
       }, 120)
     }
@@ -564,7 +571,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
   const position = React.useRef<ListPosition | null>(restored?.position ?? null)
   React.useEffect(() => {
     if (!server || isDesktop === null) return
-    const container = isDesktop && !media ? bodyRef.current : cardsRef.current
+    const container = scroller.current
     let frame = 0
     const update = () => {
       for (const el of container?.querySelectorAll<HTMLElement>(":scope > [data-index]") ?? []) {
@@ -585,7 +592,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
       cancelAnimationFrame(frame)
       window.removeEventListener("scroll", onScroll)
     }
-  }, [server, isDesktop, media])
+  }, [server, isDesktop, scroller])
 
   // Leaving the screen: into the session cache, under the query it shows.
   const saveRef = React.useRef<() => void>(() => {})
@@ -643,7 +650,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
       return
     }
     if (!visibleRef.current.scrollToIndex) return
-    const target = media ? Math.floor(pending.index / perRowRef.current) : pending.index
+    const target = Math.floor(pending.index / perRowRef.current)
     // The router scrolls a new page to the top right after it mounts: restore after that.
     let correct: ReturnType<typeof setTimeout> | undefined
     const start = setTimeout(() => {
@@ -651,8 +658,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
       // Once the virtualizer has placed it, put the record exactly where it was on screen.
       // A busy machine can take longer than that to render it: look again for a second before giving up.
       const place = (left: number) => {
-        const container = isDesktop && !media ? bodyRef.current : cardsRef.current
-        const el = container?.querySelector<HTMLElement>(`:scope > [data-index="${target}"]`)
+        const el = scroller.current?.querySelector<HTMLElement>(`:scope > [data-index="${target}"]`)
         if (!el && left > 0) {
           correct = setTimeout(() => place(left - 1), 50)
           return
@@ -666,7 +672,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
       clearTimeout(start)
       clearTimeout(correct)
     }
-  }, [pending, isDesktop, media, server, loaded, list.status, list.nextCursor, fetchNext])
+  }, [pending, isDesktop, scroller, media, server, loaded, list.status, list.nextCursor, fetchNext])
 
   const busy = status === "refreshing" || status === "loading"
   const tail =
@@ -930,19 +936,12 @@ const interactive = "a, button, input, select, textarea, label, [role='checkbox'
  */
 function nameCardImage(link: HTMLElement, href: string) {
   clearCardImageName()
-  const el = link.closest<HTMLElement>("[data-slot='media-card']")?.querySelector<HTMLElement>("[data-slot='card-image']")
-  if (!el) return
-  el.style.setProperty("view-transition-name", routedImageName(href))
-  el.style.setProperty("view-transition-class", "routed-image")
-  el.setAttribute("data-vt-image", "")
+  const el = link.closest<HTMLElement>(`[${routedHrefAttribute}]`)?.querySelector<HTMLElement>(`[${routedImageAttribute}]`)
+  setTransitionName(el, routedImageName(href), "routed-image")
 }
 
 function clearCardImageName() {
-  for (const el of document.querySelectorAll<HTMLElement>("[data-vt-image]")) {
-    el.style.removeProperty("view-transition-name")
-    el.style.removeProperty("view-transition-class")
-    el.removeAttribute("data-vt-image")
-  }
+  for (const el of document.querySelectorAll<HTMLElement>(`[${routedImageAttribute}]`)) clearTransitionName(el)
 }
 
 const markTone = { new: "info", stale: "warning", deleted: "danger" } as const
@@ -990,6 +989,7 @@ function DataRow<TData>({
       <TableRow
         ref={measure}
         data-index={index}
+        {...{ [routedHrefAttribute]: href }}
         aria-rowindex={index + 2}
         data-state={row.getIsSelected() ? "selected" : undefined}
         data-mark={mark}
@@ -1103,6 +1103,7 @@ function DataCard<TData>({
     <li
       ref={measure}
       data-index={index}
+      {...{ [routedHrefAttribute]: href }}
       aria-setsize={setSize}
       aria-posinset={index + 1}
       data-mark={mark}
@@ -1164,11 +1165,6 @@ function DataCard<TData>({
 const maxSignals = 2
 const maxFacts = 3
 
-function initialsOf(text: string) {
-  const words = text.split(/\s+/).filter(Boolean)
-  return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase()
-}
-
 /**
  * A Cartão com imagem: image on top (5:4) with the `⋯` over it, then title, subtitle, up to two signals and
  * up to three facts pinned to the bottom. On the Celular it lies down: a 112px image on the left.
@@ -1229,6 +1225,7 @@ function MediaCard<TData>({
       <div
         role="listitem"
         data-slot="media-card"
+        {...{ [routedHrefAttribute]: href }}
         data-mark={mark}
         data-lit={lit ? "" : undefined}
         aria-setsize={setSize}
@@ -1242,6 +1239,7 @@ function MediaCard<TData>({
       >
         <div
           data-slot="card-image"
+          {...{ [routedImageAttribute]: "" }}
           data-initials={image ? undefined : ""}
           className="relative w-28 shrink-0 self-stretch overflow-hidden bg-muted md:aspect-[5/4] md:w-full md:self-auto"
         >

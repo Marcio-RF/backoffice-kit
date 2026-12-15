@@ -208,6 +208,10 @@
         {
           "path": "src/lib/breadcrumb-trail.tsx",
           "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/initials.ts",
+          "type": "registry:lib"
         }
       ]
     },
@@ -283,6 +287,10 @@
         },
         {
           "path": "src/lib/routed.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/initials.ts",
           "type": "registry:lib"
         }
       ]
@@ -523,9 +531,18 @@
           "type": "registry:lib"
         },
         {
+          "path": "src/lib/initials.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "src/components/routed-dialog/routed-dialog.tsx",
           "type": "registry:component",
           "target": "components/routed-dialog/routed-dialog.tsx"
+        },
+        {
+          "path": "src/components/routed-dialog/routed-movement.ts",
+          "type": "registry:component",
+          "target": "components/routed-dialog/routed-movement.ts"
         },
         {
           "path": "src/app/(app)/@modal/layout.tsx",
@@ -698,6 +715,72 @@
           "path": "src/app/(flow)/quick-order/quick-order.tsx",
           "type": "registry:page",
           "target": "app/(flow)/quick-order/quick-order.tsx"
+        },
+        {
+          "path": "src/lib/data/customers.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data/customer-record.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/components/record-sheet/record-sheet.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/ui/tabs.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/app/(app)/customers/actions.ts",
+          "type": "registry:page",
+          "target": "app/(app)/customers/actions.ts"
+        },
+        {
+          "path": "src/app/(app)/customers/customers-table.tsx",
+          "type": "registry:page",
+          "target": "app/(app)/customers/customers-table.tsx"
+        },
+        {
+          "path": "src/app/(app)/customers/[id]/customer-actions.tsx",
+          "type": "registry:page",
+          "target": "app/(app)/customers/[id]/customer-actions.tsx"
+        },
+        {
+          "path": "src/app/(app)/orders/[id]/order-trail.tsx",
+          "type": "registry:page",
+          "target": "app/(app)/orders/[id]/order-trail.tsx"
+        },
+        {
+          "path": "public/customers/portrait-1.svg",
+          "type": "registry:file",
+          "target": "public/customers/portrait-1.svg"
+        },
+        {
+          "path": "public/customers/portrait-2.svg",
+          "type": "registry:file",
+          "target": "public/customers/portrait-2.svg"
+        },
+        {
+          "path": "public/customers/portrait-3.svg",
+          "type": "registry:file",
+          "target": "public/customers/portrait-3.svg"
+        },
+        {
+          "path": "public/customers/portrait-4.svg",
+          "type": "registry:file",
+          "target": "public/customers/portrait-4.svg"
+        },
+        {
+          "path": "public/customers/portrait-5.svg",
+          "type": "registry:file",
+          "target": "public/customers/portrait-5.svg"
+        },
+        {
+          "path": "public/customers/portrait-6.svg",
+          "type": "registry:file",
+          "target": "public/customers/portrait-6.svg"
         }
       ]
     }

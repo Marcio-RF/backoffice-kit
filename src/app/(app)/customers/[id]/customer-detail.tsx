@@ -9,7 +9,6 @@ import {
   RecordHero,
   RecordHeroActions,
   RecordHeroBody,
-  RecordHeroImage,
   RecordHeroNote,
   RecordSummary,
   RecordSummaryTile,
@@ -19,6 +18,7 @@ import {
   RecordTabsTrigger,
   RecordTimeline,
   RecordTimelineMonth,
+  recordHeroImageClass,
   recordHeroNameClass,
 } from "@/components/record-sheet/record-sheet"
 import {
@@ -28,12 +28,14 @@ import {
   RoutedDialogHighlight,
   RoutedDialogTitle,
 } from "@/components/routed-dialog/routed-dialog"
+import { readableColumn } from "@/components/shell/page-header"
 import { StatusBadge } from "@/components/status-badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getCustomerRecord, type TimelineEvent } from "@/lib/data/customer-record"
-import { initials, referenceDate } from "@/lib/data/customers"
+import { referenceDate } from "@/lib/data/customers"
 import { currency, statusMeta } from "@/lib/data/orders"
 import { mergeLabels } from "@/lib/labels"
+import { cn } from "@/lib/utils"
 
 import { AddPhotoButton, FooterActions, HeroActions, RowAction } from "./customer-actions"
 
@@ -116,14 +118,13 @@ export async function CustomerDetail({
     <>
       <RoutedDialogHeader>
         <RecordHero>
-          <RecordHeroImage
-            recordId={customer.id}
-            src={customer.photo}
-            alt={customer.photo ? `Photo of ${customer.name}` : ""}
-            initials={initials(customer.name)}
+          <RoutedDialogHighlight
+            image={customer.photo ? { src: customer.photo, alt: `Photo of ${customer.name}` } : null}
+            name={customer.name}
+            className={recordHeroImageClass}
           >
             {customer.photo ? null : <AddPhotoButton label={t.addPhoto} />}
-          </RecordHeroImage>
+          </RoutedDialogHighlight>
           <RecordHeroBody>
             <RoutedDialogTitle className={recordHeroNameClass}>{customer.name}</RoutedDialogTitle>
             <div className="flex flex-wrap items-center gap-2">
@@ -154,7 +155,7 @@ export async function CustomerDetail({
           {hasNow || hasNext ? (
             <RecordAttention className="order-first md:order-2">
               {hasNow ? (
-                <RecordAttentionList slot="record-now" title={t.now}>
+                <RecordAttentionList kind="now" title={t.now}>
                   {overdue.map((i) => (
                     <RecordAttentionRow
                       key={i.id}
@@ -174,7 +175,7 @@ export async function CustomerDetail({
                 </RecordAttentionList>
               ) : null}
               {hasNext ? (
-                <RecordAttentionList slot="record-next" title={t.next}>
+                <RecordAttentionList kind="next" title={t.next}>
                   {upcoming.map((i) => (
                     <RecordAttentionRow
                       key={i.id}
@@ -373,7 +374,7 @@ export async function CustomerDetail({
           </RecordTabsContent>
 
           <RecordTabsContent value="messages">
-            <ul className="mx-auto flex max-w-[1120px] flex-col gap-2">
+            <ul className={cn(readableColumn, "flex flex-col gap-2")}>
               {messages.map((m) => (
                 <li key={m.id} className="flex flex-col gap-1 rounded-xl border p-3">
                   <p className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
@@ -420,7 +421,7 @@ export function CustomerDetailSkeleton() {
     <RoutedDialogHeader>
       <div className="flex flex-col gap-4 md:flex-row md:gap-6">
         {/* The destaque is already there, with the card's image, for it to fly to. */}
-        <RoutedDialogHighlight className="aspect-[4/3] w-full rounded-xl md:aspect-square md:w-[248px]" />
+        <RoutedDialogHighlight className={recordHeroImageClass} />
         <div className="flex flex-1 flex-col gap-3">
           <Skeleton className="h-10 w-64" />
           <Skeleton className="h-4 w-48" />

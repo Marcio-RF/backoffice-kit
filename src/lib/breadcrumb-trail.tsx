@@ -8,6 +8,23 @@ import * as React from "react"
  */
 export type BreadcrumbTrailItem = { label: string; href?: string }
 
+/**
+ * The crumbs of the shell: the root, then what the path says, with the declared trail joined to it. A trail that
+ * starts at a crumb of the path (the list of the record) keeps the crumbs above it and does not repeat it; one that
+ * goes through another list (a customer's order) replaces what the path says below the root. An item without
+ * `href` is text, not a link.
+ */
+export function joinCrumbs(
+  root: BreadcrumbTrailItem,
+  path: BreadcrumbTrailItem[],
+  trail: BreadcrumbTrailItem[] | null,
+): BreadcrumbTrailItem[] {
+  if (!trail?.length) return [root, ...path]
+  const at = trail[0].href ? path.findIndex((c) => c.href === trail[0].href) : -1
+  const above = at < 0 ? [] : path.slice(0, at)
+  return [root, ...above, ...trail].filter((c, i, all) => !c.href || all.findIndex((o) => o.href === c.href) === i)
+}
+
 type Entry = { token: symbol; trail: BreadcrumbTrailItem[] }
 
 let current: Entry | null = null
