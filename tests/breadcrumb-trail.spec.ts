@@ -67,6 +67,7 @@ test.describe("Trilha do Detalhe no breadcrumb, 1280px", () => {
   test("F5 on an order opened from a customer keeps the trail", async ({ page }) => {
     await openCustomer(page)
     const name = await detailOf(page).getByRole("heading", { level: 1 }).innerText()
+    const customerUrl = page.url()
     // The orders of the Ficha live in its Orders tab.
     await detailOf(page).getByRole("tab", { name: "Orders" }).click()
     await detailOf(page).getByRole("link", { name: /^ORD-/ }).first().click()
@@ -74,6 +75,21 @@ test.describe("Trilha do Detalhe no breadcrumb, 1280px", () => {
     const orderId = page.url().match(/(ORD-\d+)/)![1]
     await page.reload()
     await expect.poll(() => labels(page)).toEqual(["Overview", "Customers", name, `Order ${orderId}`])
+    // Opened directly, the ← goes to the step the trail says comes before, not always to the list.
+    const back = page.locator("[data-slot='routed-page']").getByRole("link", { name: `Back to ${name}` })
+    await expect(back).toBeVisible()
+    await back.click()
+    await expect(page).toHaveURL(customerUrl)
+  })
+
+  test("an order opened directly, with no trail from a customer, goes back to Orders", async ({ page }) => {
+    await page.goto("/orders")
+    const href = await page.locator("a[href^='/orders/ORD-']").first().getAttribute("href")
+    await page.goto(href!)
+    const back = page.locator("[data-slot='routed-page']").getByRole("link", { name: "Back to Orders" })
+    await expect(back).toBeVisible()
+    await back.click()
+    await expect(page).toHaveURL(/\/orders$/)
   })
 })
 

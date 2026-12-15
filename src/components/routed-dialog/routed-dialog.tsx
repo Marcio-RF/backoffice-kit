@@ -900,7 +900,7 @@ export function RoutedPage({
   className,
   children,
 }: {
-  /** Where ← goes: the list. */
+  /** Where ← goes when the Detalhe declares no trail: the list. */
   backHref: string
   /** Name of where ← goes ("Orders"), shown next to the arrow. */
   backLabel?: string
@@ -911,6 +911,11 @@ export function RoutedPage({
 }) {
   const t = React.useMemo(() => mergeLabels(defaultRoutedDialogLabels, labels), [labels])
   const titleId = React.useId()
+  // Opened directly, the ← goes to the step the declared trail says comes before; else to the list.
+  const trail = useBreadcrumbTrailValue()
+  const parent = trail && trail.length > 1 ? trail[trail.length - 2] : undefined
+  const toHref = parent?.href ?? backHref
+  const toLabel = parent?.href ? parent.label : backLabel
   const frame = React.useMemo<Frame>(
     () => ({
       mode: "page",
@@ -922,13 +927,13 @@ export function RoutedPage({
       depth: 1,
       back: noop,
       close: noop,
-      backHref,
-      backLabel,
+      backHref: toHref,
+      backLabel: toLabel,
       setDirty: noop,
       setPresentation: noop,
       registerTitle: noop,
     }),
-    [t, titleId, backHref, backLabel],
+    [t, titleId, toHref, toLabel],
   )
   return (
     <FrameContext.Provider value={frame}>
