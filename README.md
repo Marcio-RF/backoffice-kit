@@ -171,7 +171,7 @@ src/components/data-table/    DataTable, toolbar, filtros, cache    → @backoff
 src/components/routed-dialog/ RoutedDialog, RoutedPage            → @backoffice/routed-dialog
 src/app/(app)/@modal/         slot do Dialog roteado              → @backoffice/routed-dialog (base) / examples
 src/components/mobile-flow/   MobileFlow (Fluxo móvel)            → @backoffice/mobile-flow
-src/components/forms/         FormSection, FormActions            → @backoffice/form-layout
+src/components/forms/         FormLayout, FormSection, FormActions → @backoffice/form-layout
 src/components/dashboard/     KpiCard, Sparkline, gráficos        → @backoffice/dashboard / examples
 src/app/(app)/**/page.tsx     páginas de exemplo                  → @backoffice/examples
 ```
@@ -181,8 +181,9 @@ src/app/(app)/**/page.tsx     páginas de exemplo                  → @backoffi
 - Um acento só. Cor serve para significado (ação principal, estado, foco), nunca para decorar.
 - Todo o estado leva texto ou ícone além da cor (`StatusBadge`, delta dos KPIs).
 - Valores numéricos alinham à direita e usam `tabular-nums`; IDs usam `font-mono`.
-- Uma página = `PageContainer` + `PageHeader` (título, descrição curta, ações à direita).
+- Uma página = `PageContainer` + `PageHeader` (título, descrição curta, ações à direita). `PageContainer` tem `width="full"` (padrão: toda a largura ao lado da sidebar) ou `width="readable"` (coluna centrada de até ~1.120px).
+- **Coluna legível:** a página ocupa a área inteira, mas texto corrido não. Listas de leitura (logs, linhas do tempo) usam `<PageContainer width="readable">` (~1.120px); formulários usam `FormLayout` (até ~960px, alinhado ao início ou `align="center"` conforme o cabeçalho).
 - Tabelas: pesquisa + filtros em chips por cima (num painel de baixo no celular), scroll infinito, ações da linha no menu `⋯`. Tudo o que abre a partir da lista (Detalhe, criar, editar, ações) é um Dialog roteado.
-- Formulários: secções `FormSection`, erros específicos ("Enter a valid email address, like name@example.com"), foco no primeiro campo inválido, ações numa barra fixa em baixo.
+- Formulários: `FormLayout` com secções `FormSection`, erros específicos ("Enter a valid email address, like name@example.com"), foco no primeiro campo inválido, ações numa barra fixa em baixo.
 - Gráficos: um eixo y, sem legendas para uma série só, tooltip sempre.
 - Padrões de tela já decididos (Detalhe em página, Lista de cartões com imagem, Ficha de registo, Movimento): [`docs/padroes/`](docs/padroes/README.md). Siga a anatomia e as regras de cada um antes de inventar uma forma nova.

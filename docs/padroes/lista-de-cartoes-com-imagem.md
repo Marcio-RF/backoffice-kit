@@ -8,7 +8,7 @@ Listagens em que a imagem é o que se reconhece primeiro: pessoas (clientes com 
 
 ## Anatomia
 
-Desktop, grade `repeat(auto-fill, minmax(240px, 1fr))`:
+Desktop, grade `repeat(auto-fill, minmax(208px, 1fr))`:
 
 ```
 ┌──────────────────────┐
@@ -23,6 +23,8 @@ Desktop, grade `repeat(auto-fill, minmax(240px, 1fr))`:
 │ Saldo         R$ 860 │  presos ao fundo do cartão
 └──────────────────────┘
 ```
+
+A largura mínima de 208px (e 16px de espaço) é a que dá 5 cartões por linha a 1440px, ao lado de uma sidebar de 256px. A página não tem teto de largura (`max-w-none`).
 
 Celular: cartão horizontal, imagem de 112px à esquerda e os mesmos dados à direita, uma coluna (3 a 4 cartões por ecrã).
 

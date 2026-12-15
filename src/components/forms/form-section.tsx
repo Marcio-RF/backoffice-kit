@@ -1,5 +1,29 @@
 import { cn } from "@/lib/utils"
 
+/**
+ * Readable column for forms: up to ~960px, even when the page uses the whole workspace.
+ * Aligned to the start by default, to line up with a left-aligned header; `align="center"`
+ * for a centred header.
+ */
+export function FormLayout({
+  align = "start",
+  className,
+  children,
+}: {
+  align?: "start" | "center"
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div
+      data-slot="form-layout"
+      className={cn("flex w-full max-w-[960px] flex-col gap-8", align === "center" && "mx-auto", className)}
+    >
+      {children}
+    </div>
+  )
+}
+
 /** Settings-style section: title and help on the left, fields in a card on the right. */
 export function FormSection({
   title,

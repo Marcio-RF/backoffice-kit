@@ -5,7 +5,7 @@ import * as React from "react"
 import { toast } from "sonner"
 
 import { markItemChanged, markItemCreated } from "@/components/data-table/list-updates"
-import { FormSection } from "@/components/forms/form-section"
+import { FormLayout, FormSection } from "@/components/forms/form-section"
 import {
   RoutedDialogBody,
   RoutedDialogDescription,
@@ -115,7 +115,8 @@ export function OrderForm({ order }: { order?: Order }) {
           {editing ? "Changes are saved to the order right away." : "Create an order on behalf of a customer."}
         </RoutedDialogDescription>
       </RoutedDialogHeader>
-      <RoutedDialogBody className="gap-8 px-4">
+      <RoutedDialogBody className="px-4">
+        <FormLayout>
         <FormSection title="Customer" description="Who the order is for. We send the confirmation to this email.">
           <FieldGroup>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -275,6 +276,7 @@ export function OrderForm({ order }: { order?: Order }) {
             </FieldGroup>
           </FormSection>
         )}
+        </FormLayout>
       </RoutedDialogBody>
       <RoutedDialogFooter>
         <Button type="button" variant="ghost" onClick={() => leave()}>
