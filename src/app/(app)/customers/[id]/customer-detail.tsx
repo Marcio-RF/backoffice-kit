@@ -41,7 +41,7 @@ export async function CustomerDetail({ params }: { params: Promise<{ id: string 
               return (
                 <li key={o.id} className="border-b last:border-b-0">
                   <Link
-                    href={`/orders/${o.id}`}
+                    href={`/orders/${o.id}?from=customer`}
                     className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                   >
                     <span className="flex min-w-0 flex-col">
