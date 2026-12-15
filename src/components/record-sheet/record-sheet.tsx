@@ -2,7 +2,7 @@
 
 import type * as React from "react"
 
-import { useRoutedImageFlight } from "@/components/routed-dialog/routed-dialog"
+import { readableColumn } from "@/components/shell/page-header"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 
@@ -11,7 +11,10 @@ import { cn } from "@/lib/utils"
  * Agora / A seguir, Linha do tempo and the sticky tabs. The content comes from the caller.
  */
 
-/** The destaque: photo, name, signals, contact, note and up to three secondary actions. Put it in the page header. */
+/**
+ * The destaque: photo, name, signals, contact, note and up to three secondary actions. Put it in the page header.
+ * The photo is a `RoutedDialogHighlight` (248px square on the desktop, a wide 4:3 strip on the Celular: `recordHeroImageClass`).
+ */
 export function RecordHero({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -22,53 +25,9 @@ export function RecordHero({ className, ...props }: React.ComponentProps<"div">)
   )
 }
 
-/**
- * The big image of the destaque: 248px square on the desktop, a wide 4:3 strip on the Celular.
- * `data-record-id` and the slot are the hook for the card→page image flight.
- */
-export function RecordHeroImage({
-  recordId,
-  src,
-  alt,
-  initials,
-  children,
-  className,
-}: {
-  recordId: string
-  src: string | null
-  alt: string
-  initials: string
-  /** Rendered over the image: "Add photo" when there is none. */
-  children?: React.ReactNode
-  className?: string
-}) {
-  const flight = useRoutedImageFlight()
-  return (
-    <div
-      data-slot="record-hero-image"
-      style={flight.style}
-      data-record-id={recordId}
-      data-initials={src ? undefined : ""}
-      className={cn(
-        "relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-xl bg-muted md:aspect-square md:w-[248px]",
-        className,
-      )}
-    >
-      {src ? (
-        // eslint-disable-next-line @next/next/no-img-element -- the record's own image, any origin
-        <img src={src} alt={alt} className="absolute inset-0 size-full object-cover" />
-      ) : (
-        <span
-          aria-hidden
-          className="absolute inset-0 flex items-center justify-center text-6xl font-semibold text-muted-foreground"
-        >
-          {initials}
-        </span>
-      )}
-      {children}
-    </div>
-  )
-}
+/** The size of the `RoutedDialogHighlight` of a destaque: 248px square on the desktop, a 4:3 strip on the Celular. */
+export const recordHeroImageClass =
+  "aspect-[4/3] w-full shrink-0 rounded-xl md:aspect-square md:w-[248px] [&>span]:text-6xl"
 
 export function RecordHeroBody({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("flex min-w-0 flex-1 flex-col gap-3", className)} {...props} />
@@ -143,16 +102,16 @@ export function RecordAttention({ className, ...props }: React.ComponentProps<"d
 }
 
 export function RecordAttentionList({
-  slot,
+  kind,
   title,
   children,
 }: {
-  slot: "record-now" | "record-next"
+  kind: "now" | "next"
   title: string
   children: React.ReactNode
 }) {
   return (
-    <section data-slot={slot} className="flex flex-col gap-2 rounded-xl border p-4">
+    <section data-slot={`record-${kind}`} className="flex flex-col gap-2 rounded-xl border p-4">
       <h2 className="font-medium">{title}</h2>
       <ul className="flex flex-col divide-y">{children}</ul>
     </section>
@@ -221,7 +180,7 @@ export function RecordTimeline({ className, ...props }: React.ComponentProps<"di
   return (
     <div
       data-slot="timeline"
-      className={cn("mx-auto flex w-full max-w-[1120px] flex-col gap-6", className)}
+      className={cn(readableColumn, "flex flex-col gap-6", className)}
       {...props}
     />
   )
