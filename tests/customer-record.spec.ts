@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { undersizedTargets } from "./support/touch-targets"
-import { backLink, detailOf } from "./support/detail"
+import { backLink, detailOf, hydrated } from "./support/detail"
 
 const cards = (page: Page) => page.getByRole("list", { name: "Customers" }).getByRole("listitem")
 const hero = (page: Page) => page.locator("[data-slot='record-hero']")
@@ -12,12 +12,16 @@ const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
 async function openFromList(page: Page) {
   await page.goto("/customers")
   await expect(cards(page).first()).toBeVisible()
-  await cards(page).first().getByRole("link").click()
+  const link = cards(page).first().getByRole("link")
+  await hydrated(link)
+  await link.click()
   await expect(page).toHaveURL(/\/customers\/.+/)
   await expect(detailOf(page)).toBeVisible()
   // The record streams in after the frame.
   await expect(hero(page).getByRole("heading", { level: 1 })).toBeVisible()
   await expect(tabs(page)).toBeVisible()
+  // The Detalhe assembles itself for a moment (things slide in): measure it once it has settled.
+  await expect(detailOf(page)).not.toHaveAttribute("data-entering", "")
 }
 
 test.describe("Ficha de registo at 1280px", () => {

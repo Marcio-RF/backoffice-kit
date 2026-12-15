@@ -34,6 +34,8 @@ test.describe("Orders toolbar at 375px", () => {
     await panel.getByRole("checkbox", { name: /Completed/ }).check()
     const view = panel.getByRole("button", { name: /^View [\d,]+ results$/ })
     const shown = async () => Number((await view.innerText()).replace(/[^\d]/g, ""))
+    // "View 0 results" is the count before the first answer: wait for the real one.
+    await expect.poll(shown).toBeGreaterThan(0)
     await expect.poll(shown).toBeLessThan(2000)
     const n = await shown()
     expect(n).toBeGreaterThan(0)
