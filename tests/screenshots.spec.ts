@@ -16,6 +16,23 @@ async function shot(page: Page, name: string, scheme: string) {
   await page.screenshot({ path: `${OUT}/${name}-${scheme}.png` })
 }
 
+const customerCards = (page: Page) => page.getByRole("list", { name: "Customers" }).getByRole("listitem")
+
+/** Opens the first customer with a photo: the Ficha de registo, in page presentation. */
+async function openCustomerRecord(page: Page) {
+  await page.goto("/customers")
+  await expect(customerCards(page).first()).toBeVisible()
+  await customerCards(page)
+    .filter({ has: page.locator("[data-slot='card-image'] img") })
+    .first()
+    .getByRole("link")
+    .click()
+  await expect(detailOf(page)).toBeVisible()
+  // The record streams in after the frame.
+  await expect(page.locator("[data-slot='record-hero']").getByRole("heading", { level: 1 })).toBeVisible()
+  await expect(page.getByRole("tablist")).toBeVisible()
+}
+
 for (const scheme of schemes) {
   test.describe(`screenshots (${scheme})`, () => {
     test.use({ colorScheme: scheme })
@@ -70,6 +87,18 @@ for (const scheme of schemes) {
         await expect(page.getByRole("heading", { level: 1, name: "Choose customer" })).toBeVisible()
         await shot(page, "mobile-quick-order", scheme)
       })
+
+      test(`mobile-customers-${scheme}`, async ({ page }) => {
+        await page.goto("/customers")
+        await expect(customerCards(page).first()).toBeVisible()
+        await expect(page.locator("[data-slot='card-image'] img").first()).toBeVisible()
+        await shot(page, "mobile-customers", scheme)
+      })
+
+      test(`mobile-customer-record-${scheme}`, async ({ page }) => {
+        await openCustomerRecord(page)
+        await shot(page, "mobile-customer-record", scheme)
+      })
     })
 
     test.describe("Desktop 1440x900", () => {
@@ -111,6 +140,18 @@ for (const scheme of schemes) {
         await page.getByRole("table", { name: "Orders" }).getByRole("row").nth(1).click()
         await expect(detailOf(page)).toBeVisible()
         await shot(page, "order-sheet", scheme)
+      })
+
+      test(`customers-${scheme}`, async ({ page }) => {
+        await page.goto("/customers")
+        await expect(customerCards(page).first()).toBeVisible()
+        await expect(page.locator("[data-slot='card-image'] img").first()).toBeVisible()
+        await shot(page, "customers", scheme)
+      })
+
+      test(`customer-record-${scheme}`, async ({ page }) => {
+        await openCustomerRecord(page)
+        await shot(page, "customer-record", scheme)
       })
     })
   })

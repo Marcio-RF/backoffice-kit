@@ -9,7 +9,7 @@ Formas de tela que já foram decididas e testadas num projeto real e que servem 
 | [Ficha de registo](ficha-de-registo.md) | O Detalhe de um registo rico: quem é, o resumo, o que pede ação e tudo o que aconteceu | `routed-dialog`, `dashboard` (quadros), `StatusBadge`, `Tabs` | Donna ERP, Clientes (#43) |
 | [Movimento de lista e Detalhe](movimento.md) | Abrir, voltar, filtrar e enviar sem perder de vista o que mudou | `routed-dialog`, `data-table`, `Tabs` | Donna ERP, Clientes (#43) |
 
-Os padrões marcados como **v0.4.0** dependem dos blocos em construção em #24. Até lá, a referência viva é a prototype HTML do Donna ERP (`prototypes/clientes/` em Marcio-RF/donna-erp).
+Os padrões dependem dos blocos da **v0.4.0**. O exemplo vivo é o *Customers* deste protótipo (`@backoffice/examples`); a origem é a prototype HTML do Donna ERP (`prototypes/clientes/` em Marcio-RF/donna-erp).
 
 ## Como usar num projeto novo
 
