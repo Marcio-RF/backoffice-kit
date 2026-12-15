@@ -91,7 +91,7 @@ test.describe("Movimento at 1440px", () => {
     const card = withPhoto(page).first()
     const src = await card.locator("[data-slot='card-image'] img").getAttribute("src")
     await card.click()
-    const highlight = detailOf(page).locator("[data-slot='record-hero-image']")
+    const highlight = detailOf(page).locator("[data-slot='routed-dialog-highlight']")
     await expect(highlight).toBeVisible()
     await expect(highlight.locator("img")).toHaveAttribute("src", src!)
   })

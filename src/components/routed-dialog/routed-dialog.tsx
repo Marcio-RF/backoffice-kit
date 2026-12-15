@@ -17,8 +17,25 @@ import {
 } from "@/components/ui/dialog"
 import { useBreadcrumbTrailValue } from "@/lib/breadcrumb-trail"
 import { mergeLabels } from "@/lib/labels"
-import { dispatchRoutedDialogEvent, recallRoutedImage, routedImageName, routedTransitionName } from "@/lib/routed"
+import { initialsOf } from "@/lib/initials"
+import {
+  dispatchRoutedDialogEvent,
+  isPlainClick,
+  recallRoutedImage,
+  routedImageAttribute,
+  routedImageName,
+  routedTransitionName,
+} from "@/lib/routed"
 import { cn } from "@/lib/utils"
+
+import {
+  goBackAnimated,
+  historyEntryKey,
+  navigationIndex,
+  restoreScroll,
+  trackViewTransitions,
+  watchDirection,
+} from "./routed-movement"
 
 export type RoutedDialogLabels = {
   /** Accessible name of the × in the header. */
@@ -55,9 +72,9 @@ export type LeaveOptions = {
 export type RoutedPresentation = "page" | "dialog"
 
 type Frame = {
-  mode: "dialog" | "page"
-  /** True when the frame is the host's (a page over the hidden list), false for the full `RoutedPage`. */
-  routed: boolean
+  mode: RoutedPresentation
+  /** True inside the `RoutedDialogHost` (a step over the hidden list), false in the full `RoutedPage`. */
+  hosted: boolean
   labels: RoutedDialogLabels
   titleId: string
   /** Path the frame was opened at (the href of the row or card it came from); null on the full page. */
@@ -86,7 +103,7 @@ type Frame = {
 const noop = () => {}
 const FrameContext = React.createContext<Frame>({
   mode: "page",
-  routed: false,
+  hosted: false,
   labels: defaultRoutedDialogLabels,
   titleId: "",
   origin: null,
@@ -101,8 +118,9 @@ const FrameContext = React.createContext<Frame>({
 
 /** The frame around the content: dialog or full page, its navigation and its Rótulos. */
 export function useRoutedDialog() {
-  const { mode, routed, depth, back, close, labels } = React.useContext(FrameContext)
-  return { mode, routed, depth, back, close, labels }
+  const { mode, hosted, depth, back, close, labels } = React.useContext(FrameContext)
+  // `routed` is the old name of `hosted`.
+  return { mode, hosted, routed: hosted, depth, back, close, labels }
 }
 
 /**
@@ -118,144 +136,6 @@ export function useRoutedDialogDirty(dirty: boolean) {
 }
 
 const desktopQuery = "(min-width: 768px)"
-
-/** Index of the current history entry, where the Navigation API exists. */
-function navigationIndex(): number | null {
-  const nav = (window as Window & { navigation?: { currentEntry?: { index: number } | null } }).navigation
-  const index = nav?.currentEntry?.index
-  return typeof index === "number" && index >= 0 ? index : null
-}
-
-/** Key of the current history entry, unique even when two entries share a path. */
-function historyEntryKey(): string | null {
-  const nav = (window as Window & { navigation?: { currentEntry?: { key: string } | null } }).navigation
-  return nav?.currentEntry?.key ?? null
-}
-
-/**
- * Scrolls the window to `y` and holds it there for half a second: the content it needs may still be
- * arriving, and a virtualized list settles after it is shown. Any input from the user lets go.
- */
-function restoreScroll(y: number) {
-  window.scrollTo(0, y)
-  let free = false
-  const release = () => {
-    free = true
-  }
-  const inputs = ["wheel", "touchstart", "keydown", "mousedown"] as const
-  for (const type of inputs) window.addEventListener(type, release, { once: true, passive: true })
-  const until = performance.now() + 500
-  const hold = () => {
-    if (!free && performance.now() < until) {
-      if (Math.abs(window.scrollY - y) >= 2) window.scrollTo(0, y)
-      requestAnimationFrame(hold)
-      return
-    }
-    for (const type of inputs) window.removeEventListener(type, release)
-  }
-  requestAnimationFrame(hold)
-}
-
-const directionAttribute = "data-routed-dir"
-let directionTimer: ReturnType<typeof setTimeout> | undefined
-
-/**
- * Says which way the next step goes (`data-routed-dir` on the root): forward enters from the right, back
- * from the left. It is read by the CSS of the transition and goes away with it.
- */
-function setDirection(direction: "forward" | "back") {
-  const root = document.documentElement
-  root.setAttribute(directionAttribute, direction)
-  clearTimeout(directionTimer)
-  directionTimer = setTimeout(() => root.removeAttribute(directionAttribute), 3000)
-}
-
-let activeTransition: ViewTransition | null = null
-let tracking = false
-let tap: { x: number; y: number; transition: ViewTransition } | null = null
-
-/**
- * Nothing blocks. During a View Transition the browser hands every touch to the page root, so one never
- * reaches a card or a button. This follows the transitions that start (React's and the kit's), and a touch
- * during one ends it and counts on the screen that is there now: it is repeated on what is under the finger.
- */
-function trackViewTransitions() {
-  if (tracking || typeof document === "undefined" || typeof document.startViewTransition !== "function") return
-  tracking = true
-  const start = document.startViewTransition.bind(document)
-  document.startViewTransition = ((arg?: ViewTransitionUpdateCallback | StartViewTransitionOptions) => {
-    const transition = start(arg as ViewTransitionUpdateCallback)
-    activeTransition = transition
-    const done = () => {
-      if (activeTransition === transition) {
-        activeTransition = null
-        clearTimeout(directionTimer)
-        document.documentElement.removeAttribute(directionAttribute)
-      }
-    }
-    transition.finished.then(done, done)
-    return transition
-  }) as typeof document.startViewTransition
-  document.addEventListener(
-    "pointerdown",
-    (e) => {
-      const transition = activeTransition
-      if (!transition || e.target !== document.documentElement) return
-      tap = { x: e.clientX, y: e.clientY, transition }
-      transition.skipTransition()
-    },
-    true,
-  )
-  document.addEventListener(
-    "pointerup",
-    async () => {
-      const current = tap
-      tap = null
-      if (!current) return
-      await current.transition.updateCallbackDone.catch(() => {})
-      // The screen is laid out again (a list measuring its rows) before it is known what is under the finger.
-      for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve))
-      const target = document.elementFromPoint(current.x, current.y)
-      if (target instanceof HTMLElement && target !== document.documentElement && target !== document.body) target.click()
-    },
-    true,
-  )
-  document.addEventListener(
-    "pointercancel",
-    () => {
-      tap = null
-    },
-    true,
-  )
-}
-
-/** While a Detalhe is open: a link inside it goes forward, the browser's back goes back. */
-function watchDirection() {
-  const onClick = (e: MouseEvent) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    const link = e.target instanceof Element ? e.target.closest("a[href]") : null
-    if (!link || link.hasAttribute("data-routed-back") || !link.closest("[data-slot='routed-dialog']")) return
-    setDirection("forward")
-  }
-  const nav = (window as Window & { navigation?: EventTarget & { currentEntry?: { index: number } | null } }).navigation
-  let last = navigationIndex()
-  const onEntry = () => {
-    const index = navigationIndex()
-    if (index !== null && last !== null && index !== last) setDirection(index < last ? "back" : "forward")
-    last = index
-  }
-  const onPop = () => {
-    if (!nav) setDirection("back")
-  }
-  document.addEventListener("click", onClick, true)
-  nav?.addEventListener("currententrychange", onEntry)
-  window.addEventListener("popstate", onPop)
-  return () => {
-    document.removeEventListener("click", onClick, true)
-    nav?.removeEventListener("currententrychange", onEntry)
-    window.removeEventListener("popstate", onPop)
-  }
-}
 
 /** Time the Detalhe takes to assemble when it opens; the frame wears `data-entering` for that long. */
 const enterFor = 900
@@ -504,8 +384,8 @@ function Host({
   const titleId = React.useId()
   const frame = React.useMemo<Frame>(
     () => ({
-      mode: presentation === "page" ? "page" : "dialog",
-      routed: true,
+      mode: presentation,
+      hosted: true,
       labels: t,
       titleId,
       origin: originNow,
@@ -691,90 +571,6 @@ function RoutedDialogFrame({ origin, children }: { origin: string; children: Rea
   )
 }
 
-/**
- * Goes `steps` back in the history inside a View Transition. React runs none for a history traversal,
- * so the kit does: closing shrinks the dialog back into the row or card it came from, and a step
- * back inside it crossfades the content. The browser's own back button closes without the zoom.
- */
-async function goBackAnimated(steps: number, closing: boolean, origin: string | null) {
-  const panel = document.querySelector<HTMLElement>("[data-slot='routed-dialog']")
-  const from = window.location.href
-  // Resolves once the router has committed the page it went back to (the history moves asynchronously).
-  const settled = async () => {
-    for (let i = 0; i < 60; i++) {
-      await new Promise((r) => setTimeout(r, 16))
-      const moved = window.location.href !== from
-      if (moved && (closing ? !document.querySelector("[data-slot='routed-dialog']") : i > 2)) return
-    }
-  }
-  const animate =
-    typeof document.startViewTransition === "function" && panel && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  if (!animate) {
-    window.history.go(-steps)
-    await settled()
-    return
-  }
-  const name = closing && origin ? routedTransitionName(origin) : "routed-panel"
-  const imageName = origin ? routedImageName(origin) : null
-  // Names an element for the transition, remembering the ones it had (the image of a card keeps its own).
-  const set = (el: HTMLElement | null | undefined, viewName: string, cls: string) => {
-    if (!el) return
-    if (!el.hasAttribute("data-vt-temp")) {
-      el.setAttribute("data-vt-prev-name", el.style.getPropertyValue("view-transition-name"))
-      el.setAttribute("data-vt-prev-class", el.style.getPropertyValue("view-transition-class"))
-    }
-    el.style.setProperty("view-transition-name", viewName)
-    el.style.setProperty("view-transition-class", cls)
-    el.setAttribute("data-vt-temp", "")
-  }
-  const unset = (el: HTMLElement | null | undefined) => {
-    if (!el) return
-    for (const [prop, attr] of [
-      ["view-transition-name", "data-vt-prev-name"],
-      ["view-transition-class", "data-vt-prev-class"],
-    ] as const) {
-      const prev = el.getAttribute(attr)
-      if (prev) el.style.setProperty(prop, prev)
-      else el.style.removeProperty(prop)
-      el.removeAttribute(attr)
-    }
-    el.removeAttribute("data-vt-temp")
-  }
-  // A transition cut short leaves its names behind: clear them before naming again.
-  for (const stale of document.querySelectorAll<HTMLElement>("[data-vt-temp]")) unset(stale)
-  set(panel, name, closing ? "routed-zoom-back" : "routed-step")
-  // The image of the destaque is the one that travels back to the card.
-  const highlight =
-    closing && imageName ? panel?.querySelector<HTMLElement>("[data-slot='routed-dialog-highlight'], [data-slot='record-hero-image']") : null
-  if (imageName) set(highlight, imageName, "routed-image-back")
-  if (!closing) setDirection("back")
-  let originEl: HTMLElement | null = null
-  let originImage: HTMLElement | null = null
-  const transition = document.startViewTransition(async () => {
-    window.history.go(-steps)
-    await settled()
-    if (!closing || !origin) return
-    const link = Array.from(document.querySelectorAll<HTMLElement>("a[href]")).find(
-      (a) => a.getAttribute("href") === origin && a.offsetParent !== null,
-    )
-    originEl = link?.closest<HTMLElement>("li, tr, [data-slot='media-card']") ?? link ?? null
-    set(originEl, name, "routed-zoom-back")
-    originImage = imageName ? (originEl?.querySelector<HTMLElement>("[data-slot='card-image']") ?? null) : null
-    if (imageName && highlight) set(originImage, imageName, "routed-image-back")
-  })
-  // A transition skipped or interrupted (a quick tap, another transition starting) rejects these.
-  transition.ready.catch(() => {})
-  await transition.updateCallbackDone.catch(() => {})
-  transition.finished
-    .catch(() => {})
-    .finally(() => {
-      unset(panel)
-      unset(highlight)
-      unset(originEl)
-      unset(originImage)
-    })
-}
-
 /** On the Celular: drag the header, or the body when it is scrolled to the top, down to close. */
 function useSwipeDown(ref: React.RefObject<HTMLDivElement | null>, onClose: () => void) {
   React.useLayoutEffect(() => {
@@ -900,7 +696,7 @@ export function RoutedPage({
   className,
   children,
 }: {
-  /** Where ← goes: the list. */
+  /** Where ← goes when the Detalhe declares no trail: the list. */
   backHref: string
   /** Name of where ← goes ("Orders"), shown next to the arrow. */
   backLabel?: string
@@ -911,10 +707,15 @@ export function RoutedPage({
 }) {
   const t = React.useMemo(() => mergeLabels(defaultRoutedDialogLabels, labels), [labels])
   const titleId = React.useId()
+  // Opened directly, the ← goes to the step the declared trail says comes before; else to the list.
+  const trail = useBreadcrumbTrailValue()
+  const parent = trail && trail.length > 1 ? trail[trail.length - 2] : undefined
+  const toHref = parent?.href ?? backHref
+  const toLabel = parent?.href ? parent.label : backLabel
   const frame = React.useMemo<Frame>(
     () => ({
       mode: "page",
-      routed: false,
+      hosted: false,
       labels: t,
       titleId,
       origin: null,
@@ -922,13 +723,13 @@ export function RoutedPage({
       depth: 1,
       back: noop,
       close: noop,
-      backHref,
-      backLabel,
+      backHref: toHref,
+      backLabel: toLabel,
       setDirty: noop,
       setPresentation: noop,
       registerTitle: noop,
     }),
-    [t, titleId, backHref, backLabel],
+    [t, titleId, toHref, toLabel],
   )
   return (
     <FrameContext.Provider value={frame}>
@@ -945,12 +746,12 @@ export function RoutedPage({
 
 /** The ← of a page: one step back, with the name of where it goes. */
 function PageBack() {
-  const { routed, labels, back, backHref, backLabel, previous } = React.useContext(FrameContext)
-  const href = routed ? previous?.href : backHref
-  const name = routed ? previous?.label : backLabel
+  const { hosted, labels, back, backHref, backLabel, previous } = React.useContext(FrameContext)
+  const href = hosted ? previous?.href : backHref
+  const name = hosted ? previous?.label : backLabel
   if (!href) return null
   // The full page goes to the list with a normal navigation; a step inside the frame goes back in the history.
-  const Anchor = routed ? "a" : Link
+  const Anchor = hosted ? "a" : Link
   return (
     <Button asChild variant="ghost" size="sm" className="-ml-2 self-start">
       <Anchor
@@ -958,8 +759,7 @@ function PageBack() {
         data-routed-back=""
         aria-label={name ? labels.backTo(name) : labels.back}
         onClick={(e) => {
-          if (!routed || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
-            return
+          if (!hosted || e.defaultPrevented || !isPlainClick(e)) return
           // One step back in the history, as the browser's back does, instead of a new entry.
           e.preventDefault()
           back()
@@ -1037,53 +837,42 @@ export function RoutedDialogDescription({ className, ...props }: React.Component
   return <p data-slot="routed-dialog-description" className={cn("text-muted-foreground", className)} {...props} />
 }
 
-function initialsOf(text: string) {
-  const words = text.split(/\s+/).filter(Boolean)
-  return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase()
-}
-
-/**
- * What the image of a destaque needs to be the one that flies from the card (and back): its transition name,
- * only while the screen on show is the one the page opened at, and what the card showed, for the skeleton.
- * `RecordHeroImage` uses it; so does `RoutedDialogHighlight`.
- */
-export function useRoutedImageFlight() {
-  const { origin, atOrigin, mode } = React.useContext(FrameContext)
-  const named = !!origin && atOrigin && mode === "page"
-  return {
-    style: named
-      ? ({ viewTransitionName: routedImageName(origin), viewTransitionClass: "routed-image" } as React.CSSProperties)
-      : undefined,
-    remembered: named ? recallRoutedImage(origin) : undefined,
-  }
-}
-
 /**
  * The destaque of a Detalhe: the record's image, large. When the Detalhe was opened from a card, it is the
  * same object as the card's image: it flies from there on opening and lands back on the card on closing,
- * and is the only image that travels. Without an image it shows the initials, as the card does.
+ * and is the only image that travels. Without an image it shows the initials of `name`. In the skeleton (no
+ * `image` or `name` yet) it shows what the card showed.
  */
 export function RoutedDialogHighlight({
   image: imageProp,
   name: nameProp,
   className,
+  children,
 }: {
   /** The record's image, as the card gets it from `getImage`; `null` shows the initials of `name`. */
   image?: { src: string; alt: string } | null
   /** Name of the record, for the initials. */
   name?: string
   className?: string
+  /** Rendered over the image, e.g. an "Add photo" button. */
+  children?: React.ReactNode
 }) {
-  const flight = useRoutedImageFlight()
-  // Without props (in the skeleton, before the record arrives) it shows what the card showed.
-  const remembered = imageProp === undefined && nameProp === undefined ? flight.remembered : undefined
+  const { origin, atOrigin, mode } = React.useContext(FrameContext)
+  // The image is named for the transition only while the screen on show is the one the page opened at.
+  const flying = !!origin && atOrigin && mode === "page"
+  const remembered = flying && imageProp === undefined && nameProp === undefined ? recallRoutedImage(origin) : undefined
   const image = imageProp ?? remembered?.image ?? null
   const name = nameProp ?? remembered?.name ?? ""
   return (
     <div
       data-slot="routed-dialog-highlight"
+      {...{ [routedImageAttribute]: "" }}
       data-initials={image || !name ? undefined : ""}
-      style={flight.style}
+      style={
+        flying
+          ? ({ viewTransitionName: routedImageName(origin), viewTransitionClass: "routed-image" } as React.CSSProperties)
+          : undefined
+      }
       className={cn("relative aspect-[5/4] w-full overflow-hidden rounded-lg bg-muted", className)}
     >
       {image ? (
@@ -1097,6 +886,7 @@ export function RoutedDialogHighlight({
           {initialsOf(name)}
         </span>
       ) : null}
+      {children}
     </div>
   )
 }

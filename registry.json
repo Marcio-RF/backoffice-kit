@@ -208,6 +208,10 @@
         {
           "path": "src/lib/breadcrumb-trail.tsx",
           "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/initials.ts",
+          "type": "registry:lib"
         }
       ]
     },
@@ -283,6 +287,10 @@
         },
         {
           "path": "src/lib/routed.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/initials.ts",
           "type": "registry:lib"
         }
       ]
@@ -523,9 +531,18 @@
           "type": "registry:lib"
         },
         {
+          "path": "src/lib/initials.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "src/components/routed-dialog/routed-dialog.tsx",
           "type": "registry:component",
           "target": "components/routed-dialog/routed-dialog.tsx"
+        },
+        {
+          "path": "src/components/routed-dialog/routed-movement.ts",
+          "type": "registry:component",
+          "target": "components/routed-dialog/routed-movement.ts"
         },
         {
           "path": "src/app/(app)/@modal/layout.tsx",

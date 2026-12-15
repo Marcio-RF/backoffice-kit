@@ -61,7 +61,7 @@ export function OrderForm({ order }: { order?: Order }) {
 
   /** Back where the form was opened from: the Detail when editing from it, else the list. */
   const leave = (options?: { force?: boolean; refresh?: boolean }) => {
-    if (frame.routed) frame.back(options)
+    if (frame.hosted) frame.back(options)
     else router.push(editing ? `/orders/${order.id}` : "/orders")
   }
 

@@ -37,7 +37,7 @@ Em toda listagem com Detalhe em página. O movimento explica uma mudança (de on
 
 ## Neste kit
 
-- **`routed-dialog`:** o cartão e a linha têm nome de transição pelo `href`; a imagem do cartão tem o seu (`routedImageName`) e o `RoutedDialogHighlight` é o destaque que a recebe. Passos entre Detalhes deslizam por `data-routed-dir` (a raiz); a entrada completa só vale enquanto o quadro tem `data-entering` (900 ms, só ao abrir). Um toque durante uma transição encerra-a e repete-se sobre o que está sob o dedo.
+- **`routed-dialog`:** o cartão e a linha têm nome de transição pelo `href`; a imagem do cartão tem o seu (`routedImageName`) e o `RoutedDialogHighlight` é o destaque que a recebe (a Ficha de registo usa-o também para a foto, com `children` para o "Add photo"). Passos entre Detalhes deslizam por `data-routed-dir` (a raiz); a entrada completa só vale enquanto o quadro tem `data-entering` (900 ms, só ao abrir). Um toque durante uma transição encerra-a e repete-se sobre o que está sob o dedo.
 - **`data-table`:** a primeira página de uma nova pesquisa, filtro ou ordem entra numa transição de tipo `list-change` (quem fica anda, quem sai apaga-se, quem chega aparece depois); uma resposta de uma consulta já trocada é descartada. O registo de onde se voltou leva `data-lit` e acende-se uma vez.
 - **`Tabs`:** o marcador (`tabs-indicator`) desliza e o painel entra do lado da opção escolhida (`data-direction`).
 - **Shell:** `[data-slot="sidebar-container"]` e `[data-slot="site-header"]` têm nome de transição próprio e não se mexem.

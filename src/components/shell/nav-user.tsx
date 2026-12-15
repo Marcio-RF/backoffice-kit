@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
+import { initialsOf } from "@/lib/initials"
 import { mergeLabels } from "@/lib/labels"
 
 export type NavUserLabels = {
@@ -37,14 +38,6 @@ export const defaultNavUserLabels: NavUserLabels = {
 
 type User = { name: string; email: string }
 
-function initials(name: string) {
-  return name
-    .split(" ")
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-}
-
 export function NavUser({ user, labels }: { user: User; labels?: Partial<NavUserLabels> }) {
   const t = mergeLabels(defaultNavUserLabels, labels)
   const { isMobile } = useSidebar()
@@ -57,7 +50,7 @@ export function NavUser({ user, labels }: { user: User; labels?: Partial<NavUser
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
               <Avatar className="size-8 rounded-md">
-                <AvatarFallback className="rounded-md">{initials(user.name)}</AvatarFallback>
+                <AvatarFallback className="rounded-md">{initialsOf(user.name)}</AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left leading-tight">
                 <span className="truncate font-medium">{user.name}</span>

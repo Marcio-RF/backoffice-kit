@@ -22,6 +22,9 @@ export function PageHeader({
   )
 }
 
+/** The readable column: centred, up to ~1.120px. For lists meant to be read (logs, timelines) and `PageContainer width="readable"`. */
+export const readableColumn = "mx-auto w-full max-w-[1120px]"
+
 /**
  * The page's content area. `"full"` (default) uses the whole workspace beside the sidebar
  * (ADR 0003); `"readable"` keeps a centred column of up to ~1.120px, for reading lists
@@ -42,7 +45,7 @@ export function PageContainer({
       data-width={width}
       className={cn(
         "flex w-full flex-1 flex-col gap-6 p-4 md:p-6",
-        width === "readable" && "mx-auto max-w-[1120px]",
+        width === "readable" && readableColumn,
         className,
       )}
     >
