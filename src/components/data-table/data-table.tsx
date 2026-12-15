@@ -40,7 +40,13 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { mergeLabels } from "@/lib/labels"
-import { type RoutedDialogEventDetail, routedDialogEvent, routedImageName, routedTransitionName } from "@/lib/routed"
+import {
+  type RoutedDialogEventDetail,
+  rememberRoutedImage,
+  routedDialogEvent,
+  routedImageName,
+  routedTransitionName,
+} from "@/lib/routed"
 import { cn } from "@/lib/utils"
 
 export type Density = "comfortable" | "compact"
@@ -508,7 +514,10 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
       if (type !== "close") return
       setLit(href)
       clearTimeout(litTimer.current)
-      litTimer.current = setTimeout(() => setLit(null), litFor)
+      litTimer.current = setTimeout(() => {
+        setLit(null)
+        clearCardImageName()
+      }, litFor)
       const index = rowsRef.current.findIndex((r) => getRowHref(r.original) === href)
       if (index < 0) return
       const container = window.matchMedia(desktopQuery).matches && !media ? bodyRef.current : cardsRef.current
@@ -898,18 +907,29 @@ function Zoom({ href, isOrigin, children }: { href?: string; isOrigin: boolean; 
   )
 }
 
-/** The image of a card travels to the destaque of the Detalhe: the same naming as `Zoom`, on the image alone. */
-function ImageFlight({ href, isOrigin, children }: { href?: string; isOrigin: boolean; children: React.ReactElement }) {
-  if (!href || isOrigin) return children
-  return (
-    <React.ViewTransition name={routedImageName(href)} share="routed-image" default="none">
-      {children}
-    </React.ViewTransition>
-  )
-}
-
 // Links, checkboxes and menus inside a row do their own thing.
 const interactive = "a, button, input, select, textarea, label, [role='checkbox'], [role='menuitem']"
+
+/**
+ * Gives the image of the card being opened a name of its own, so it is the one thing that travels to the
+ * destaque of the Detalhe. Only that one: a name on every card would make every transition heavy.
+ */
+function nameCardImage(link: HTMLElement, href: string) {
+  clearCardImageName()
+  const el = link.closest<HTMLElement>("[data-slot='media-card']")?.querySelector<HTMLElement>("[data-slot='card-image']")
+  if (!el) return
+  el.style.setProperty("view-transition-name", routedImageName(href))
+  el.style.setProperty("view-transition-class", "routed-image")
+  el.setAttribute("data-vt-image", "")
+}
+
+function clearCardImageName() {
+  for (const el of document.querySelectorAll<HTMLElement>("[data-vt-image]")) {
+    el.style.removeProperty("view-transition-name")
+    el.style.removeProperty("view-transition-class")
+    el.removeAttribute("data-vt-image")
+  }
+}
 
 const markTone = { new: "info", stale: "warning", deleted: "danger" } as const
 
@@ -1206,30 +1226,28 @@ function MediaCard<TData>({
           mark && markRow[mark],
         )}
       >
-        <ImageFlight href={href} isOrigin={isOrigin}>
-          <div
-            data-slot="card-image"
-            data-initials={image ? undefined : ""}
-            className="relative w-28 shrink-0 self-stretch overflow-hidden bg-muted md:aspect-[5/4] md:w-full md:self-auto"
-          >
-            {image ? (
-              // eslint-disable-next-line @next/next/no-img-element -- the record's own image, any origin
-              <img
-                src={image.src}
-                alt={image.alt}
-                loading="lazy"
-                className="absolute inset-0 size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/media:scale-105"
-              />
-            ) : (
-              <span
-                aria-hidden
-                className="absolute inset-0 flex items-center justify-center text-3xl font-semibold text-muted-foreground motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/media:scale-105 md:text-5xl"
-              >
-                {initialsOf(titleText)}
-              </span>
-            )}
-          </div>
-        </ImageFlight>
+        <div
+          data-slot="card-image"
+          data-initials={image ? undefined : ""}
+          className="relative w-28 shrink-0 self-stretch overflow-hidden bg-muted md:aspect-[5/4] md:w-full md:self-auto"
+        >
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element -- the record's own image, any origin
+            <img
+              src={image.src}
+              alt={image.alt}
+              loading="lazy"
+              className="absolute inset-0 size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/media:scale-105"
+            />
+          ) : (
+            <span
+              aria-hidden
+              className="absolute inset-0 flex items-center justify-center text-3xl font-semibold text-muted-foreground motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/media:scale-105 md:text-5xl"
+            >
+              {initialsOf(titleText)}
+            </span>
+          )}
+        </div>
         {actions.length ? (
           <div data-slot="card-actions" className="absolute top-1 left-1 z-10 md:top-2 md:right-2 md:left-auto">
             <CardCellContext.Provider value={false}>{actions.map(render)}</CardCellContext.Provider>
@@ -1239,7 +1257,14 @@ function MediaCard<TData>({
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span data-slot="card-title" className="min-w-0 truncate text-base font-semibold">
               {href ? (
-                <Link href={href} className={stretched}>
+                <Link
+                  href={href}
+                  className={stretched}
+                  onClick={(e) => {
+                    rememberRoutedImage(href, { image, name: titleText })
+                    nameCardImage(e.currentTarget, href)
+                  }}
+                >
                   {titleContent}
                 </Link>
               ) : onClick ? (

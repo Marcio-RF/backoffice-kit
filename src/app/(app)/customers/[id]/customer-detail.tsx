@@ -9,9 +9,29 @@ import {
   RoutedDialogTitle,
 } from "@/components/routed-dialog/routed-dialog"
 import { StatusBadge } from "@/components/status-badge"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { currency, dateTime, statusMeta } from "@/lib/data/orders"
 import { findCustomer, findCustomerRow } from "@/lib/data/orders-store"
+
+/** The first frame of the Detalhe: the destaque is already there, with the card's image, for it to fly to. */
+export function CustomerDetailSkeleton() {
+  return (
+    <>
+      <RoutedDialogHeader>
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="h-7 w-48" />
+      </RoutedDialogHeader>
+      <RoutedDialogBody>
+        <div className="md:max-w-sm">
+          <RoutedDialogHighlight />
+        </div>
+        <Skeleton className="h-8 w-40" />
+        <Skeleton className="h-40 w-full" />
+      </RoutedDialogBody>
+    </>
+  )
+}
 
 /** A customer and their orders. Opening an order from here swaps the content in the same dialog. */
 export async function CustomerDetail({ params }: { params: Promise<{ id: string }> }) {

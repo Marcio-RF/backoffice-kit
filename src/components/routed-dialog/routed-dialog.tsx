@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { mergeLabels } from "@/lib/labels"
-import { dispatchRoutedDialogEvent, routedImageName, routedTransitionName } from "@/lib/routed"
+import { dispatchRoutedDialogEvent, recallRoutedImage, routedImageName, routedTransitionName } from "@/lib/routed"
 import { cn } from "@/lib/utils"
 
 export type RoutedDialogLabels = {
@@ -61,6 +61,8 @@ type Frame = {
   titleId: string
   /** Path the frame was opened at (the href of the row or card it came from); null on the full page. */
   origin: string | null
+  /** True while the screen on show is the one the frame opened at (no step was taken from it). */
+  atOrigin: boolean
   /** Steps taken inside the dialog; 1 right after opening. */
   depth: number
   /** One step back (the ←). */
@@ -87,6 +89,7 @@ const FrameContext = React.createContext<Frame>({
   labels: defaultRoutedDialogLabels,
   titleId: "",
   origin: null,
+  atOrigin: false,
   depth: 1,
   back: noop,
   close: noop,
@@ -176,7 +179,7 @@ let tap: { x: number; y: number; transition: ViewTransition } | null = null
  * during one ends it and counts on the screen that is there now: it is repeated on what is under the finger.
  */
 function trackViewTransitions() {
-  if (tracking || typeof document === "undefined" || !("startViewTransition" in document)) return
+  if (tracking || typeof document === "undefined" || typeof document.startViewTransition !== "function") return
   tracking = true
   const start = document.startViewTransition.bind(document)
   document.startViewTransition = ((arg?: ViewTransitionUpdateCallback | StartViewTransitionOptions) => {
@@ -498,6 +501,7 @@ function Host({
       labels: t,
       titleId,
       origin: originNow,
+      atOrigin: originNow === pathname,
       depth,
       back,
       close,
@@ -508,7 +512,7 @@ function Host({
     }),
     // `previous` is rebuilt every render; its parts are what matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, presentation, titleId, originNow, depth, back, close, previous?.href, previous?.label, setDirty, registerTitle],
+    [t, presentation, titleId, originNow, pathname, depth, back, close, previous?.href, previous?.label, setDirty, registerTitle],
   )
 
   // Tell the list (and anyone else) when the dialog opens and closes.
@@ -696,7 +700,7 @@ async function goBackAnimated(steps: number, closing: boolean, origin: string | 
     }
   }
   const animate =
-    "startViewTransition" in document && panel && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    typeof document.startViewTransition === "function" && panel && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
   if (!animate) {
     window.history.go(-steps)
     await settled()
@@ -704,15 +708,29 @@ async function goBackAnimated(steps: number, closing: boolean, origin: string | 
   }
   const name = closing && origin ? routedTransitionName(origin) : "routed-panel"
   const imageName = origin ? routedImageName(origin) : null
+  // Names an element for the transition, remembering the ones it had (the image of a card keeps its own).
   const set = (el: HTMLElement | null | undefined, viewName: string, cls: string) => {
-    el?.style.setProperty("view-transition-name", viewName)
-    el?.style.setProperty("view-transition-class", cls)
-    el?.setAttribute("data-vt-temp", "")
+    if (!el) return
+    if (!el.hasAttribute("data-vt-temp")) {
+      el.setAttribute("data-vt-prev-name", el.style.getPropertyValue("view-transition-name"))
+      el.setAttribute("data-vt-prev-class", el.style.getPropertyValue("view-transition-class"))
+    }
+    el.style.setProperty("view-transition-name", viewName)
+    el.style.setProperty("view-transition-class", cls)
+    el.setAttribute("data-vt-temp", "")
   }
   const unset = (el: HTMLElement | null | undefined) => {
-    el?.style.removeProperty("view-transition-name")
-    el?.style.removeProperty("view-transition-class")
-    el?.removeAttribute("data-vt-temp")
+    if (!el) return
+    for (const [prop, attr] of [
+      ["view-transition-name", "data-vt-prev-name"],
+      ["view-transition-class", "data-vt-prev-class"],
+    ] as const) {
+      const prev = el.getAttribute(attr)
+      if (prev) el.style.setProperty(prop, prev)
+      else el.style.removeProperty(prop)
+      el.removeAttribute(attr)
+    }
+    el.removeAttribute("data-vt-temp")
   }
   // A transition cut short leaves its names behind: clear them before naming again.
   for (const stale of document.querySelectorAll<HTMLElement>("[data-vt-temp]")) unset(stale)
@@ -892,6 +910,7 @@ export function RoutedPage({
       labels: t,
       titleId,
       origin: null,
+      atOrigin: false,
       depth: 1,
       back: noop,
       close: noop,
@@ -1021,43 +1040,44 @@ function initialsOf(text: string) {
  * and is the only image that travels. Without an image it shows the initials, as the card does.
  */
 export function RoutedDialogHighlight({
-  image,
-  name,
+  image: imageProp,
+  name: nameProp,
   className,
 }: {
   /** The record's image, as the card gets it from `getImage`; `null` shows the initials of `name`. */
-  image: { src: string; alt: string } | null
+  image?: { src: string; alt: string } | null
   /** Name of the record, for the initials. */
-  name: string
+  name?: string
   className?: string
 }) {
-  const { origin } = React.useContext(FrameContext)
-  const pathname = usePathname()
-  const content = (
+  const { origin, atOrigin, mode } = React.useContext(FrameContext)
+  // Only the screen the page opened at is the one the card's image goes to (a dialog leaves the list in view).
+  const named = !!origin && atOrigin && mode === "page"
+  // Without props (in the skeleton, before the record arrives) it shows what the card showed.
+  const remembered = imageProp === undefined && nameProp === undefined && origin && atOrigin
+      ? recallRoutedImage(origin)
+      : undefined
+  const image = imageProp ?? remembered?.image ?? null
+  const name = nameProp ?? remembered?.name ?? ""
+  return (
     <div
       data-slot="routed-dialog-highlight"
-      data-initials={image ? undefined : ""}
+      data-initials={image || !name ? undefined : ""}
+      style={named ? { viewTransitionName: routedImageName(origin), viewTransitionClass: "routed-image" } : undefined}
       className={cn("relative aspect-[5/4] w-full overflow-hidden rounded-lg bg-muted", className)}
     >
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element -- the record's own image, any origin
         <img src={image.src} alt={image.alt} className="absolute inset-0 size-full object-cover" />
-      ) : (
+      ) : name ? (
         <span
           aria-hidden
           className="absolute inset-0 flex items-center justify-center text-5xl font-semibold text-muted-foreground"
         >
           {initialsOf(name)}
         </span>
-      )}
+      ) : null}
     </div>
-  )
-  // Only the screen the frame opened at is the one the card's image goes to.
-  if (!origin || pathname !== origin) return content
-  return (
-    <React.ViewTransition name={routedImageName(origin)} share="routed-image" default="none">
-      {content}
-    </React.ViewTransition>
   )
 }
 
