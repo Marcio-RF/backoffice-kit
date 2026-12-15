@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
+import { detailOf } from "./support/detail"
+
 const OUT = "docs/screenshots"
 const schemes = ["light", "dark"] as const
 
@@ -12,6 +14,23 @@ async function settle(page: Page) {
 async function shot(page: Page, name: string, scheme: string) {
   await settle(page)
   await page.screenshot({ path: `${OUT}/${name}-${scheme}.png` })
+}
+
+const customerCards = (page: Page) => page.getByRole("list", { name: "Customers" }).getByRole("listitem")
+
+/** Opens the first customer with a photo: the Ficha de registo, in page presentation. */
+async function openCustomerRecord(page: Page) {
+  await page.goto("/customers")
+  await expect(customerCards(page).first()).toBeVisible()
+  await customerCards(page)
+    .filter({ has: page.locator("[data-slot='card-image'] img") })
+    .first()
+    .getByRole("link")
+    .click()
+  await expect(detailOf(page)).toBeVisible()
+  // The record streams in after the frame.
+  await expect(page.locator("[data-slot='record-hero']").getByRole("heading", { level: 1 })).toBeVisible()
+  await expect(page.getByRole("tablist")).toBeVisible()
 }
 
 for (const scheme of schemes) {
@@ -45,7 +64,7 @@ for (const scheme of schemes) {
       test(`mobile-detail-${scheme}`, async ({ page }) => {
         await page.goto("/orders")
         await page.getByRole("list", { name: "Orders" }).getByRole("link").first().click()
-        await expect(page.getByRole("dialog")).toBeVisible()
+        await expect(detailOf(page)).toBeVisible()
         await shot(page, "mobile-detail", scheme)
       })
 
@@ -58,7 +77,7 @@ for (const scheme of schemes) {
       test(`mobile-edit-order-${scheme}`, async ({ page }) => {
         await page.goto("/orders")
         await page.getByRole("list", { name: "Orders" }).getByRole("link").first().click()
-        await page.getByRole("dialog").getByRole("link", { name: "Edit" }).click()
+        await detailOf(page).getByRole("link", { name: "Edit" }).click()
         await expect(page.getByLabel("Full name")).toBeFocused()
         await shot(page, "mobile-edit-order", scheme)
       })
@@ -67,6 +86,18 @@ for (const scheme of schemes) {
         await page.goto("/quick-order")
         await expect(page.getByRole("heading", { level: 1, name: "Choose customer" })).toBeVisible()
         await shot(page, "mobile-quick-order", scheme)
+      })
+
+      test(`mobile-customers-${scheme}`, async ({ page }) => {
+        await page.goto("/customers")
+        await expect(customerCards(page).first()).toBeVisible()
+        await expect(page.locator("[data-slot='card-image'] img").first()).toBeVisible()
+        await shot(page, "mobile-customers", scheme)
+      })
+
+      test(`mobile-customer-record-${scheme}`, async ({ page }) => {
+        await openCustomerRecord(page)
+        await shot(page, "mobile-customer-record", scheme)
       })
     })
 
@@ -97,8 +128,8 @@ for (const scheme of schemes) {
         test.skip(scheme === "dark", "not published")
         await page.goto("/orders")
         await page.getByRole("table", { name: "Orders" }).getByRole("row").nth(1).click()
-        await expect(page.getByRole("dialog")).toBeVisible()
-        await page.getByRole("dialog").getByRole("link", { name: "Edit" }).click()
+        await expect(detailOf(page)).toBeVisible()
+        await detailOf(page).getByRole("link", { name: "Edit" }).click()
         await expect(page.getByLabel("Full name")).toBeFocused()
         await shot(page, "orders-dialog", scheme)
       })
@@ -107,8 +138,20 @@ for (const scheme of schemes) {
         test.skip(scheme === "light", "not published")
         await page.goto("/orders")
         await page.getByRole("table", { name: "Orders" }).getByRole("row").nth(1).click()
-        await expect(page.getByRole("dialog")).toBeVisible()
+        await expect(detailOf(page)).toBeVisible()
         await shot(page, "order-sheet", scheme)
+      })
+
+      test(`customers-${scheme}`, async ({ page }) => {
+        await page.goto("/customers")
+        await expect(customerCards(page).first()).toBeVisible()
+        await expect(page.locator("[data-slot='card-image'] img").first()).toBeVisible()
+        await shot(page, "customers", scheme)
+      })
+
+      test(`customer-record-${scheme}`, async ({ page }) => {
+        await openCustomerRecord(page)
+        await shot(page, "customer-record", scheme)
       })
     })
   })

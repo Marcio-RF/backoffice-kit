@@ -83,6 +83,8 @@ export function useInfiniteList<TData>(
   )
   // Every request carries a token; a response whose token is stale is dropped.
   const token = React.useRef(0)
+  // The request on its way, to know whether the query it answers is still the one on screen.
+  const inflight = React.useRef<{ token: number; key: string } | null>(null)
   const queryRef = React.useRef(query)
   const fetchRef = React.useRef(fetchPage)
   const stateRef = React.useRef(state)
@@ -98,6 +100,7 @@ export function useInfiniteList<TData>(
     const fetcher = fetchRef.current
     if (!fetcher) return
     const mine = ++token.current
+    inflight.current = { token: mine, key: forKey }
     setState((s) => ({
       ...s,
       status: cursor ? "loading-more" : s.items.length ? "refreshing" : "loading",
@@ -105,18 +108,28 @@ export function useInfiniteList<TData>(
     fetcher({ cursor, query: queryRef.current }).then(
       (page) => {
         if (mine !== token.current) return
-        setState((s) => ({
-          items: cursor ? [...s.items, ...page.items] : page.items,
-          marks: cursor ? s.marks : {},
-          nextCursor: page.nextCursor,
-          total: page.total,
-          facets: page.facets ?? (cursor ? s.facets : undefined),
-          status: "idle",
-          key: forKey,
-        }))
+        inflight.current = null
+        const apply = () =>
+          setState((s) => ({
+            items: cursor ? [...s.items, ...page.items] : page.items,
+            marks: cursor ? s.marks : {},
+            nextCursor: page.nextCursor,
+            total: page.total,
+            facets: page.facets ?? (cursor ? s.facets : undefined),
+            status: "idle",
+            key: forKey,
+          }))
+        // The new rows of a changed query come in a transition: who stays walks, who leaves fades first.
+        if (!cursor && stateRef.current.items.length) {
+          React.startTransition(() => {
+            React.addTransitionType("list-change")
+            apply()
+          })
+        } else apply()
       },
       () => {
         if (mine !== token.current) return
+        inflight.current = null
         setState((s) => ({ ...s, status: "error" }))
       },
     )
@@ -124,10 +137,20 @@ export function useInfiniteList<TData>(
 
   // A new query (or the first render without data for it) starts over from the first page.
   React.useEffect(() => {
-    if (!fetchRef.current || state.key === key) return
+    if (!fetchRef.current) return
+    if (state.key === key) {
+      // Back to the query on screen while the answer to another was on its way: that answer is dropped.
+      if (inflight.current && inflight.current.key !== key) {
+        token.current++
+        inflight.current = null
+        setState((s) => (s.status === "idle" || s.status === "error" ? s : { ...s, status: "idle" }))
+      }
+      return
+    }
     const cached = restoreRef.current?.(key)
     if (cached) {
       token.current++
+      inflight.current = null
       setState(cached)
       return
     }

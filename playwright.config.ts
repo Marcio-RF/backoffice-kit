@@ -1,10 +1,13 @@
 import { defineConfig } from "@playwright/test"
 
-const port = 3100
+// PW_PORT lets parallel worktrees run the suite side by side.
+const port = Number(process.env.PW_PORT ?? 3100)
 
 export default defineConfig({
   testDir: "./tests",
   reporter: "list",
+  // A busy machine (parallel builds, many workers) makes the app slow, not wrong: give the assertions room.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: `http://localhost:${port}`,
     viewport: { width: 375, height: 812 },

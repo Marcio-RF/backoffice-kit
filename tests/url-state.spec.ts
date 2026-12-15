@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
+import { backLink, detailOf } from "./support/detail"
+
 const totalOf = async (page: Page) => {
   const text = await page.getByRole("status").innerText()
   const match = text.match(/of ([\d,]+) orders/)
@@ -42,9 +44,10 @@ test.describe("Orders keeps its query in the URL", () => {
     await expect.poll(() => totalOf(page)).toBeLessThan(2000)
     const filtered = await totalOf(page)
     await page.getByRole("table", { name: "Orders" }).getByRole("row").nth(2).click()
-    await expect(page.getByRole("dialog")).toBeVisible()
-    await page.keyboard.press("Escape")
-    await expect(page.getByRole("dialog")).toBeHidden()
+    await expect(detailOf(page)).toBeVisible()
+    await expect(page).toHaveURL(/\/orders\/ORD-\d+$/)
+    await backLink(page, "Orders").click()
+    await expect(detailOf(page)).toBeHidden()
     await expect(page).toHaveURL(/[?&]status=completed/)
     expect(await totalOf(page)).toBe(filtered)
   })

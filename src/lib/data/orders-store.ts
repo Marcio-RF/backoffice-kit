@@ -1,4 +1,5 @@
 import type { ListPage, ListQuery } from "@/components/data-table/list-source"
+import { type Customer, hash } from "@/lib/data/customers"
 import { type Order, orders } from "@/lib/data/orders"
 
 /**
@@ -93,4 +94,53 @@ export function findCustomer(slug: string) {
     orders: [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     total: orders.filter((o) => o.status !== "cancelled").reduce((sum, o) => sum + o.amount, 0),
   }
+}
+
+function toCustomer(slug: string, group: Order[]): Customer {
+  const h = hash(slug)
+  return {
+    id: slug,
+    name: group[0].customer,
+    email: group[0].email,
+    orders: group.length,
+    spent: Math.round(group.filter((o) => o.status !== "cancelled").reduce((sum, o) => sum + o.amount, 0) * 100) / 100,
+    lastOrderAt: group.reduce((last, o) => (o.createdAt > last ? o.createdAt : last), ""),
+    pending: group.filter((o) => o.status === "pending").length,
+    photo: h % 3 === 0 ? null : `/customers/portrait-${(h % 6) + 1}.svg`,
+    isNew: h % 6 === 1,
+    incomplete: h % 5 === 2,
+  }
+}
+
+function allCustomers(): Customer[] {
+  const groups = new Map<string, Order[]>()
+  for (const o of store) groups.set(customerSlug(o), [...(groups.get(customerSlug(o)) ?? []), o])
+  return [...groups].map(([slug, group]) => toCustomer(slug, group))
+}
+
+export function findCustomerRow(slug: string) {
+  const group = store.filter((o) => customerSlug(o) === slug)
+  return group.length ? toCustomer(slug, group) : undefined
+}
+
+export function matchesCustomer(c: Customer, query: ListQuery) {
+  if (!query.q) return true
+  const needle = query.q.trim().toLowerCase()
+  return [c.name, c.email].some((v) => v.toLowerCase().includes(needle))
+}
+
+export function queryCustomers(cursor: string | null, query: ListQuery): ListPage<Customer> {
+  const sortId = (query.sort?.id ?? "lastOrderAt") as "name" | "orders" | "spent" | "lastOrderAt"
+  const desc = query.sort ? query.sort.desc : sortId !== "name"
+  const found = allCustomers()
+    .filter((c) => matchesCustomer(c, query))
+    .sort((a, b) => {
+      const x = a[sortId]
+      const y = b[sortId]
+      const order = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))
+      return (desc ? -order : order) || a.id.localeCompare(b.id)
+    })
+  const start = cursor ? Number(cursor) : 0
+  const next = start + 40
+  return { items: found.slice(start, next), nextCursor: next < found.length ? String(next) : null, total: found.length }
 }
