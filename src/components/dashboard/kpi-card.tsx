@@ -44,11 +44,12 @@ export function KpiCard({
         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
           <span
             className={cn(
-              "inline-flex items-center gap-0.5 rounded px-1 font-medium tabular-nums",
-              good ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive",
+              "inline-flex items-center gap-0.5 rounded px-1 font-medium text-foreground tabular-nums",
+              // Tint and arrow carry the colour; the state colour as text on its own tint falls below AA.
+              good ? "bg-success/10 [--tone:var(--success)]" : "bg-destructive/10 [--tone:var(--destructive)]",
             )}
           >
-            <Arrow aria-hidden className="size-3.5" />
+            <Arrow aria-hidden className="size-3.5 text-(--tone)" />
             {up ? "+" : "−"}
             {Math.abs(delta).toFixed(1)}%
           </span>

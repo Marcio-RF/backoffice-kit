@@ -1,0 +1,7 @@
+# LF everywhere: shadcn build copies file bytes into public/r/*.json, so the registry
+# only rebuilds identically (and CI can diff it) when every checkout has the same endings.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary

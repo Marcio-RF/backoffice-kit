@@ -199,8 +199,12 @@ pnpm exec shadcn build   # regenera public/r/*.json a partir de registry.json
 pnpm build
 pnpm exec playwright install chromium   # uma vez, para o check:mobile
 pnpm check:mobile        # build + start + Playwright a 375px; também refaz as 29 capturas em docs/screenshots
-python scripts/check-contrast.py src/app/globals.css   # contraste AA dos tokens, claro e escuro
+pnpm check:contrast      # contraste AA dos tokens, claro e escuro (o das páginas fica no check:mobile, pelo axe)
+pnpm check:registry      # shadcn build e falha se public/r mudou: o registry tem de bater com src/
+pnpm lint && pnpm typecheck
 ```
+
+O CI (`.github/workflows/check.yml`) corre todos estes em cada PR. O `.gitattributes` fixa LF em tudo: o `shadcn build` copia os bytes dos ficheiros para o JSON, e fins de linha diferentes entre checkouts fariam o `check:registry` acusar diferenças que não existem.
 
 Ao alterar um bloco, edite o código em `src/`, confira se o item correspondente em `registry.json` lista todos os ficheiros e corra `shadcn build`.
 
