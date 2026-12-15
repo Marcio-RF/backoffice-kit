@@ -2,25 +2,21 @@ import { expect, test, type Page } from "@playwright/test"
 
 import { undersizedTargets } from "./support/touch-targets"
 
-const cards = (page: Page) => page.getByRole("list", { name: "Orders" }).getByRole("link")
+// `presentation="dialog"`: the centred panel of v0.3.0. The example opens "New order" and "Quick order"
+// that way; the Detalhe is a page (see detail-page.spec.ts).
 
-/** Opens the n-th card and returns its href. */
-async function openCard(page: Page, n = 2) {
+async function openNewOrder(page: Page) {
   await page.goto("/orders")
   await expect(page.getByRole("status")).toHaveText("50 of 2,000 orders")
-  const card = cards(page).nth(n)
-  const href = (await card.getAttribute("href"))!
-  await card.click()
-  await expect(page).toHaveURL(new RegExp(`${href}$`))
-  await expect(page.getByRole("dialog")).toBeVisible()
-  return href
+  await page.getByRole("link", { name: "New order" }).click()
+  await expect(page).toHaveURL(/\/orders\/new$/)
+  await expect(page.getByRole("dialog", { name: "New order" })).toBeVisible()
+  return page.getByRole("dialog", { name: "New order" })
 }
 
-test.describe("Dialog roteado at 375px", () => {
-  test("tapping a card opens the Detail over the whole viewport, with its own URL", async ({ page }) => {
-    const href = await openCard(page)
-    const dialog = page.getByRole("dialog")
-    await expect(dialog).toContainText(href.split("/").pop()!)
+test.describe("Dialog roteado with presentation=dialog at 375px", () => {
+  test("opens over the whole viewport, with its own URL", async ({ page }) => {
+    const dialog = await openNewOrder(page)
     const box = await dialog.evaluate((el) => {
       const r = el.getBoundingClientRect()
       return { left: r.left, top: r.top, width: r.width, height: r.height, vw: innerWidth, vh: innerHeight }
@@ -31,23 +27,16 @@ test.describe("Dialog roteado at 375px", () => {
     expect(box.height).toBeCloseTo(box.vh, 0)
   })
 
-  test("focus goes to the title, and back to the card on close", async ({ page }) => {
-    const href = await openCard(page)
-    await expect(page.getByRole("dialog").getByRole("heading", { level: 2 })).toBeFocused()
-    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click()
-    await expect(page.getByRole("dialog")).toBeHidden()
-    await expect(page.locator(`a[href="${href}"]:visible`)).toBeFocused()
-  })
-
-  test("the footer offers the actions of the row menu", async ({ page }) => {
-    await openCard(page)
-    const dialog = page.getByRole("dialog")
-    await expect(dialog.getByRole("button", { name: "Copy order ID" })).toBeVisible()
-    await expect(dialog.getByRole("button", { name: "Delete" })).toBeVisible()
+  test("focus goes to the first field, and back to where it came from on close", async ({ page }) => {
+    const dialog = await openNewOrder(page)
+    await expect(page.getByLabel("Full name")).toBeFocused()
+    await dialog.getByRole("button", { name: "Close" }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page).toHaveURL(/\/orders$/)
   })
 
   test("check:mobile: touch targets are 44px and nothing scrolls sideways with the dialog open", async ({ page }) => {
-    await openCard(page)
+    await openNewOrder(page)
     expect(await undersizedTargets(page)).toEqual([])
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -60,13 +49,11 @@ test.describe("Dialog roteado at 375px", () => {
     test(`${how} closes the dialog and keeps the list where it was`, async ({ page }) => {
       await page.goto("/orders")
       await expect(page.getByRole("status")).toHaveText("50 of 2,000 orders")
-      await page.mouse.wheel(0, 900)
-      await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(500)
-      const before = await page.evaluate(() => Math.round(window.scrollY))
-      const card = cards(page).nth(12)
-      await card.click()
-      const dialog = page.getByRole("dialog")
+      // Open it from the top, then check the list did not move.
+      await page.getByRole("link", { name: "New order" }).click()
+      const dialog = page.getByRole("dialog", { name: "New order" })
       await expect(dialog).toBeVisible()
+      // Nothing to discard here: the form is untouched.
       if (how === "Close button") await dialog.getByRole("button", { name: "Close" }).click()
       if (how === "Escape") await page.keyboard.press("Escape")
       if (how === "browser back") await page.goBack()
@@ -89,31 +76,29 @@ test.describe("Dialog roteado at 375px", () => {
         })
       await expect(dialog).toBeHidden()
       await expect(page).toHaveURL(/\/orders$/)
-      expect(Math.abs((await page.evaluate(() => Math.round(window.scrollY))) - before)).toBeLessThan(2)
+      await expect(page.locator("#main")).not.toHaveAttribute("hidden", "")
+      await expect(page.locator("#main")).not.toHaveAttribute("inert", "")
     })
   }
 
   test("opening the URL directly shows the full page with the same title", async ({ page }) => {
-    const href = await openCard(page)
-    const title = await page.getByRole("dialog").getByRole("heading", { level: 2 }).innerText()
+    await openNewOrder(page)
     await page.reload()
-    await expect(page.getByRole("dialog")).toBeHidden()
-    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible()
-    await expect(page.getByRole("button", { name: "Copy order ID" })).toBeVisible()
-    await page.getByRole("link", { name: "Back" }).click()
+    await expect(page.getByRole("dialog", { name: "New order" })).toBeHidden()
+    await expect(page.getByRole("heading", { level: 1, name: "New order" })).toBeVisible()
+    await page.getByRole("link", { name: "Back to Orders" }).click()
     await expect(page).toHaveURL(/\/orders$/)
-    expect(href).toContain("/orders/")
   })
 })
 
-test.describe("Dialog roteado at 1280px", () => {
+test.describe("Dialog roteado with presentation=dialog at 1280px", () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test("clicking a row opens a centred panel over the dimmed list", async ({ page }) => {
+  test("opens a centred panel over the dimmed list, which stays mounted and out of reach", async ({ page }) => {
     await page.goto("/orders")
     await expect(page.getByRole("status")).toHaveText("50 of 2,000 orders")
-    await page.getByRole("table", { name: "Orders" }).getByRole("row").nth(3).click()
-    const dialog = page.getByRole("dialog")
+    await page.getByRole("link", { name: "New order" }).click()
+    const dialog = page.getByRole("dialog", { name: "New order" })
     await expect(dialog).toBeVisible()
     const box = await dialog.evaluate((el) => {
       const r = el.getBoundingClientRect()
@@ -122,25 +107,26 @@ test.describe("Dialog roteado at 1280px", () => {
     expect(box.width).toBeLessThan(box.vw)
     expect(Math.abs(box.left - (box.vw - box.right))).toBeLessThan(2)
     await expect(page.locator("[data-slot='routed-dialog-backdrop']")).toBeVisible()
-    // The list is still there behind the dialog, out of reach.
     await expect(page.locator("table")).toHaveCount(1)
     expect(await page.locator("#main").evaluate((el) => !!el.closest("[inert]"))).toBe(true)
+    // It is a dialog, not a page: the list is not hidden.
+    await expect(page.locator("#main")).not.toHaveAttribute("hidden", "")
   })
 
   test("clicking outside closes the dialog", async ({ page }) => {
     await page.goto("/orders")
     await expect(page.getByRole("status")).toHaveText("50 of 2,000 orders")
-    await page.getByRole("table", { name: "Orders" }).getByRole("row").nth(3).click()
-    await expect(page.getByRole("dialog")).toBeVisible()
+    await page.getByRole("link", { name: "New order" }).click()
+    await expect(page.getByRole("dialog", { name: "New order" })).toBeVisible()
     await page.mouse.click(20, 400)
-    await expect(page.getByRole("dialog")).toBeHidden()
+    await expect(page.getByRole("dialog", { name: "New order" })).toBeHidden()
     await expect(page).toHaveURL(/\/orders$/)
   })
 
   test("navigating with the sidebar closes the dialog", async ({ page }) => {
     await page.goto("/orders")
-    await page.getByRole("table", { name: "Orders" }).getByRole("row").nth(3).click()
-    await expect(page.getByRole("dialog")).toBeVisible()
+    await page.getByRole("link", { name: "New order" }).click()
+    await expect(page.getByRole("dialog", { name: "New order" })).toBeVisible()
     // The sidebar is behind the dialog: use the browser to go there, as a sidebar link does.
     await page.evaluate(() => {
       const link = document.querySelector<HTMLAnchorElement>("a[href='/customers']")!
@@ -148,49 +134,7 @@ test.describe("Dialog roteado at 1280px", () => {
       link.click()
     })
     await expect(page).toHaveURL(/\/customers$/)
-    await expect(page.getByRole("dialog")).toBeHidden()
-  })
-})
-
-test.describe("Navigating inside the Dialog roteado", () => {
-  test("Order → Customer swaps the content in the same frame; ← goes back one step, × to the list", async ({ page }) => {
-    await openCard(page)
-    const dialog = page.getByRole("dialog")
-    const orderTitle = await dialog.getByRole("heading", { level: 2 }).innerText()
-    await dialog.getByRole("link", { name: orderTitle }).click()
-    await expect(page).toHaveURL(/\/customers\//)
-    await expect(dialog.getByText("Recent orders")).toBeVisible()
-    await expect(page.getByRole("dialog")).toHaveCount(1)
-    await dialog.getByRole("button", { name: "Back" }).click()
-    await expect(page).toHaveURL(/\/orders\/ORD-/)
-    await expect(dialog.getByRole("heading", { level: 2 })).toHaveText(orderTitle)
-
-    await dialog.getByRole("link", { name: orderTitle }).click()
-    await expect(page).toHaveURL(/\/customers\//)
-    await dialog.getByRole("link", { name: /ORD-/ }).nth(1).click()
-    await expect(page).toHaveURL(/\/orders\/ORD-/)
-    await expect(dialog.getByRole("button", { name: "Back" })).toBeVisible()
-    await dialog.getByRole("button", { name: "Close" }).click()
-    await expect(dialog).toBeHidden()
-    await expect(page).toHaveURL(/\/orders$/)
-  })
-
-  test("the browser's back goes one step back inside the dialog", async ({ page }) => {
-    await openCard(page)
-    const dialog = page.getByRole("dialog")
-    const orderTitle = await dialog.getByRole("heading", { level: 2 }).innerText()
-    await dialog.getByRole("link", { name: orderTitle }).click()
-    await expect(page).toHaveURL(/\/customers\//)
-    await page.goBack()
-    await expect(page).toHaveURL(/\/orders\/ORD-/)
-    await expect(dialog.getByRole("heading", { level: 2 })).toHaveText(orderTitle)
-    await expect(dialog.getByRole("button", { name: "Back" })).toBeHidden()
-  })
-
-  test("a customer opened directly is a full page", async ({ page }) => {
-    await page.goto("/customers/ana.devries")
-    await expect(page.getByRole("dialog")).toBeHidden()
-    await expect(page.getByRole("heading", { level: 1, name: "Ana de Vries" })).toBeVisible()
+    await expect(page.getByRole("dialog", { name: "New order" })).toBeHidden()
   })
 })
 

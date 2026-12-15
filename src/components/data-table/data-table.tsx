@@ -18,7 +18,7 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table"
-import { useWindowVirtualizer } from "@tanstack/react-virtual"
+import { measureElement, useWindowVirtualizer } from "@tanstack/react-virtual"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import * as React from "react"
@@ -228,6 +228,18 @@ function useElementWidth(ref: React.RefObject<HTMLElement | null>, on: boolean) 
 /** Rows rendered before hydration, when the visible form is not known yet. */
 const unhydratedRows = 20
 
+/**
+ * The library's default (keep what is on screen still when a row above it changes size), paused while
+ * `when` says no: it is an instance property, not an option.
+ */
+function keepStillUnless(
+  virtualizer: { shouldAdjustScrollPositionOnItemSizeChange?: unknown; scrollAdjustments: number },
+  when: () => boolean,
+) {
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item: { start: number }, _delta: number, instance: { scrollAdjustments: number }) =>
+    when() && item.start < window.scrollY + instance.scrollAdjustments
+}
+
 /** Window-scrolled virtual rows for the element in `ref`. `on: null` renders the first rows without virtualizing. */
 function useVirtualRows(
   ref: React.RefObject<HTMLElement | null>,
@@ -237,10 +249,23 @@ function useVirtualRows(
   getItemKey: (index: number) => string,
 ) {
   const [margin, setMargin] = React.useState(0)
+  // Shown again after being hidden under a Detalhe in page presentation: the scroll was put back to where
+  // it was, so the rows measured on the way must not move it.
+  const wasHidden = React.useRef(false)
+  const settleUntil = React.useRef(0)
   React.useLayoutEffect(() => {
     const el = ref.current
     if (!el || !on) return
     const update = () => {
+      // Hidden: there is no top to measure.
+      if (el.getClientRects().length === 0) {
+        wasHidden.current = true
+        return
+      }
+      if (wasHidden.current) {
+        wasHidden.current = false
+        settleUntil.current = performance.now() + 800
+      }
       const top = el.getBoundingClientRect().top + window.scrollY
       setMargin((prev) => (Math.abs(prev - top) > 0.5 ? top : prev))
     }
@@ -255,9 +280,18 @@ function useVirtualRows(
     estimateSize: () => estimate,
     overscan: 8,
     scrollMargin: margin,
+    // Hidden under a Detalhe in page presentation, rows measure 0: keep the size they had.
+    measureElement: (el, entry, instance) =>
+      el.getClientRects().length === 0
+        ? (instance.itemSizeCache.get(instance.options.getItemKey(instance.indexFromElement(el))) ?? estimate)
+        : measureElement(el, entry, instance),
     enabled: !!on,
     getItemKey,
   })
+
+  React.useEffect(() => {
+    keepStillUnless(virtualizer, () => performance.now() > settleUntil.current)
+  }, [virtualizer])
 
   if (on === null) {
     const items = Array.from({ length: Math.min(count, unhydratedRows) }, (_, index) => ({ index }))
@@ -424,6 +458,9 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
   const lastRecord = media ? Math.min(loaded, (visible.last + 1) * perRow) - 1 : visible.last
   React.useEffect(() => {
     if (!server || visible.last < 0) return
+    // Hidden under a Detalhe in page presentation: nothing on screen asks for more.
+    const region = regionRef.current
+    if (!region || !(region.checkVisibility?.() ?? region.offsetParent !== null)) return
     const rowSize = media ? (isDesktop ? mediaRowEstimate : mediaCardEstimate) : isDesktop ? rowHeight : 72
     const screen = Math.ceil(window.innerHeight / rowSize) * (media ? perRow : 1)
     if (lastRecord >= loaded - 1 - screen) fetchNext()
@@ -476,8 +513,13 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
         return true
       }
       if (focus()) return
-      visibleRef.current.scrollToIndex?.(media ? Math.floor(index / perRowRef.current) : index)
-      requestAnimationFrame(() => requestAnimationFrame(focus))
+      // The list may just have been shown again (a Detalhe in page presentation closing) with the scroll put
+      // back: let the rows for that place render before scrolling anywhere else.
+      setTimeout(() => {
+        if (focus()) return
+        visibleRef.current.scrollToIndex?.(media ? Math.floor(index / perRowRef.current) : index)
+        requestAnimationFrame(() => requestAnimationFrame(focus))
+      }, 120)
     }
     window.addEventListener(routedDialogEvent, onDialog)
     return () => window.removeEventListener(routedDialogEvent, onDialog)

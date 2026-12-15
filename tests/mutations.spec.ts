@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
+import { backLink, detailOf } from "./support/detail"
+
 // These tests change the example's orders, so they run after every other spec (see playwright.config.ts).
 
 const totalOf = async (page: Page) => {
@@ -41,13 +43,13 @@ test.describe("Only the changed record is updated, at 375px", () => {
     const link = page.getByRole("list", { name: "Orders" }).getByRole("link").nth(7)
     const href = (await link.getAttribute("href"))!
     await link.click()
-    const dialog = page.getByRole("dialog")
+    const dialog = detailOf(page)
     await dialog.getByRole("link", { name: "Edit" }).click()
     await page.getByRole("combobox", { name: "Status" }).click()
     await page.getByRole("option", { name: "Completed" }).click()
     await dialog.getByRole("button", { name: "Save changes" }).click()
     await expect(page).toHaveURL(new RegExp(`${href}$`))
-    await dialog.getByRole("button", { name: "Close" }).click()
+    await backLink(page, "Orders").click()
     await expect(dialog).toBeHidden()
 
     const row = card(page, href)
@@ -67,7 +69,7 @@ test.describe("Only the changed record is updated, at 375px", () => {
     const link = page.getByRole("list", { name: "Orders" }).getByRole("link").nth(3)
     const href = (await link.getAttribute("href"))!
     await link.click()
-    const dialog = page.getByRole("dialog")
+    const dialog = detailOf(page)
     await dialog.getByRole("button", { name: "Delete" }).click()
     await expect(dialog).toBeHidden()
     const row = card(page, href)
@@ -80,7 +82,7 @@ test.describe("Only the changed record is updated, at 375px", () => {
     await page.goto("/orders")
     await expect(page.getByRole("status")).toHaveText(/^50 of [\d,]+ orders$/)
     await page.getByRole("list", { name: "Orders" }).getByRole("link").nth(1).click()
-    const dialog = page.getByRole("dialog")
+    const dialog = detailOf(page)
     await dialog.getByRole("link", { name: "Edit" }).click()
     await expect(page.getByLabel("Full name")).toBeFocused()
     await page.getByLabel("Amount (€)").fill("1234.5")

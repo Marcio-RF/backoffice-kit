@@ -1,19 +1,20 @@
 import { expect, test, type Page } from "@playwright/test"
 
+import { backLink, detailOf } from "./support/detail"
 import { undersizedTargets } from "./support/touch-targets"
 
 async function openEdit(page: Page) {
   await page.goto("/orders")
   await expect(page.getByRole("status")).toHaveText("50 of 2,000 orders")
   await page.getByRole("list", { name: "Orders" }).getByRole("link").nth(1).click()
-  const dialog = page.getByRole("dialog")
-  await dialog.getByRole("link", { name: "Edit" }).click()
+  const frame = detailOf(page)
+  await frame.getByRole("link", { name: "Edit" }).click()
   await expect(page).toHaveURL(/\/orders\/ORD-\d+\/edit$/)
-  await expect(dialog.getByRole("heading", { level: 2, name: /^Edit ORD-/ })).toBeVisible()
-  return dialog
+  await expect(frame.getByRole("heading", { level: 1, name: /^Edit ORD-/ })).toBeVisible()
+  return frame
 }
 
-test.describe("Forms in the Dialog roteado at 375px", () => {
+test.describe("Forms in the page presentation at 375px", () => {
   test("Edit opens with the focus on the first field", async ({ page }) => {
     await openEdit(page)
     await expect(page.getByLabel("Full name")).toBeFocused()
@@ -22,7 +23,10 @@ test.describe("Forms in the Dialog roteado at 375px", () => {
   test("closing with unsaved changes asks first; Keep editing stays, Discard leaves", async ({ page }) => {
     const dialog = await openEdit(page)
     await page.getByLabel("Full name").fill("Someone Else")
+    // Esc does not close a page; the ← does, and asks first.
     await page.keyboard.press("Escape")
+    await expect(page.getByRole("dialog", { name: "Discard changes?" })).toBeHidden()
+    await backLink(page).click()
     const ask = page.getByRole("dialog", { name: "Discard changes?" })
     await expect(ask).toBeVisible()
     await ask.getByRole("button", { name: "Keep editing" }).click()

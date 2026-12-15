@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "New order" }
 // Opened directly or after F5; from the list the same form opens in the Dialog roteado.
 export default function NewOrderPage() {
   return (
-    <RoutedPage backHref="/orders">
+    <RoutedPage backHref="/orders" backLabel="Orders">
       <OrderForm />
     </RoutedPage>
   )

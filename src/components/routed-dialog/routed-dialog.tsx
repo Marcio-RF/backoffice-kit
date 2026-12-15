@@ -24,6 +24,8 @@ export type RoutedDialogLabels = {
   close: string
   /** Accessible name of the ← in the header, shown after navigating inside the dialog. */
   back: string
+  /** Accessible name of the ← of a page, with the name of where it goes: "Back to Orders". */
+  backTo: (name: string) => string
   /** Asked before closing with unsaved changes. */
   discardTitle: string
   discardDescription: string
@@ -34,6 +36,7 @@ export type RoutedDialogLabels = {
 export const defaultRoutedDialogLabels: RoutedDialogLabels = {
   close: "Close",
   back: "Back",
+  backTo: (name) => `Back to ${name}`,
   discardTitle: "Discard changes?",
   discardDescription: "Your changes haven't been saved and will be lost.",
   discardConfirm: "Discard",
@@ -47,8 +50,13 @@ export type LeaveOptions = {
   refresh?: boolean
 }
 
+/** How the Dialog roteado shows up: in the content area of the shell, or as a centred panel. */
+export type RoutedPresentation = "page" | "dialog"
+
 type Frame = {
   mode: "dialog" | "page"
+  /** True when the frame is the host's (a page over the hidden list), false for the full `RoutedPage`. */
+  routed: boolean
   labels: RoutedDialogLabels
   titleId: string
   /** Steps taken inside the dialog; 1 right after opening. */
@@ -59,24 +67,35 @@ type Frame = {
   close: (options?: LeaveOptions) => void
   /** Where ← goes on the full page. */
   backHref?: string
+  /** Name of where ← goes on the full page. */
+  backLabel?: string
+  /** One step back in a page presentation: its href and the name of the screen it returns to. */
+  previous?: { href: string; label?: string }
   setDirty: (dirty: boolean) => void
+  /** A `RoutedDialog` asking for its own presentation instead of the host's. */
+  setPresentation: (presentation: RoutedPresentation | undefined) => void
+  /** The title of the content at `path`, to name the ← of the step that comes next. */
+  registerTitle: (path: string, title: string) => void
 }
 
 const noop = () => {}
 const FrameContext = React.createContext<Frame>({
   mode: "page",
+  routed: false,
   labels: defaultRoutedDialogLabels,
   titleId: "",
   depth: 1,
   back: noop,
   close: noop,
   setDirty: noop,
+  setPresentation: noop,
+  registerTitle: noop,
 })
 
 /** The frame around the content: dialog or full page, its navigation and its Rótulos. */
 export function useRoutedDialog() {
-  const { mode, depth, back, close, labels } = React.useContext(FrameContext)
-  return { mode, depth, back, close, labels }
+  const { mode, routed, depth, back, close, labels } = React.useContext(FrameContext)
+  return { mode, routed, depth, back, close, labels }
 }
 
 /**
@@ -99,6 +118,37 @@ function navigationIndex(): number | null {
   const index = nav?.currentEntry?.index
   return typeof index === "number" && index >= 0 ? index : null
 }
+
+/** Key of the current history entry, unique even when two entries share a path. */
+function historyEntryKey(): string | null {
+  const nav = (window as Window & { navigation?: { currentEntry?: { key: string } | null } }).navigation
+  return nav?.currentEntry?.key ?? null
+}
+
+/**
+ * Scrolls the window to `y` and holds it there for half a second: the content it needs may still be
+ * arriving, and a virtualized list settles after it is shown. Any input from the user lets go.
+ */
+function restoreScroll(y: number) {
+  window.scrollTo(0, y)
+  let free = false
+  const release = () => {
+    free = true
+  }
+  const inputs = ["wheel", "touchstart", "keydown", "mousedown"] as const
+  for (const type of inputs) window.addEventListener(type, release, { once: true, passive: true })
+  const until = performance.now() + 500
+  const hold = () => {
+    if (!free && performance.now() < until) {
+      if (Math.abs(window.scrollY - y) >= 2) window.scrollTo(0, y)
+      requestAnimationFrame(hold)
+      return
+    }
+    for (const type of inputs) window.removeEventListener(type, release)
+  }
+  requestAnimationFrame(hold)
+}
+
 const editable =
   "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly]), select:not([disabled]), [data-slot='select-trigger']:not([disabled])"
 
@@ -112,6 +162,12 @@ export function RoutedDialogHost(props: {
   children: React.ReactNode
   /** Partial overrides, merged over `defaultRoutedDialogLabels`. */
   labels?: Partial<RoutedDialogLabels>
+  /**
+   * `"page"` (default): the content shows in the work area of the shell, under its header, and the
+   * list (the element `#main`) stays mounted, `hidden` and `inert`. `"dialog"`: a centred panel over
+   * the dimmed list, for short actions. A `RoutedDialog` can ask for the other one.
+   */
+  presentation?: RoutedPresentation
 }) {
   // The URL is known only at request time: the prerendered shell has no dialog.
   return (
@@ -124,15 +180,31 @@ export function RoutedDialogHost(props: {
 function Host({
   children,
   labels,
+  presentation: hostPresentation = "page",
 }: {
   children: React.ReactNode
   labels?: Partial<RoutedDialogLabels>
+  presentation?: RoutedPresentation
 }) {
   const t = React.useMemo(() => mergeLabels(defaultRoutedDialogLabels, labels), [labels])
   const segment = useSelectedLayoutSegment()
   const pathname = usePathname()
   // Intercepted routes start with a marker like `(.)`; default.tsx, page.tsx and the catch-all don't.
   const open = !!segment && segment.startsWith("(")
+
+  // A RoutedDialog can ask for the other presentation; it is forgotten when the frame closes.
+  const [override, setOverride] = React.useState<RoutedPresentation | undefined>()
+  const presentation = override ?? hostPresentation
+  if (!open && override !== undefined) setOverride(undefined)
+
+  // The list the frame was opened from (the last path seen while closed), and the titles of the
+  // screens the ← can return to, by path.
+  const [listPath, setListPath] = React.useState<string | null>(null)
+  if (!open && listPath !== pathname) setListPath(pathname)
+  const [titles, setTitles] = React.useState<Record<string, string>>({})
+  const registerTitle = React.useCallback((path: string, title: string) => {
+    setTitles((t) => (t[path] === title ? t : { ...t, [path]: title }))
+  }, [])
 
   // Where the dialog was opened: the href of the row or card it zooms out of.
   const [origin, setOrigin] = React.useState<string | null>(null)
@@ -163,6 +235,73 @@ function Host({
     })
   }, [open, pathname])
   const depth = Math.max(1, steps.length)
+
+  const page = open && presentation === "page"
+  const previousPath = depth > 1 ? steps[depth - 2] : ""
+  const previous = page
+    ? {
+        href: previousPath || listPath || "/",
+        label: titles[previousPath || listPath || ""],
+      }
+    : undefined
+
+  // The list stays mounted, hidden and out of reach under the page; the window scroll is saved on
+  // opening and put back on closing. Layout effects: no frame shows the list at the wrong place.
+  // The router scrolls the new segment into view as it mounts, so the scroll to restore is the last
+  // one seen before the page opened, not the one read when it opens.
+  const listScroll = React.useRef(0)
+  const pageOpen = React.useRef(false)
+  React.useLayoutEffect(() => {
+    const onScroll = () => {
+      if (!pageOpen.current) listScroll.current = window.scrollY
+    }
+    listScroll.current = window.scrollY
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
+  const stepScroll = React.useRef(new Map<string, number>())
+  const stepKey = React.useRef<string | null>(null)
+  React.useLayoutEffect(() => {
+    if (!page) return
+    const list = document.getElementById("main")
+    if (!list) return
+    pageOpen.current = true
+    const name = list.querySelector("h1")?.textContent
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read from the list as it is hidden
+    if (name && listPath) registerTitle(listPath, name)
+    list.hidden = true
+    list.inert = true
+    window.scrollTo(0, 0)
+    const steps = stepScroll.current
+    return () => {
+      list.hidden = false
+      list.inert = false
+      pageOpen.current = false
+      stepKey.current = null
+      steps.clear()
+      restoreScroll(listScroll.current)
+    }
+    // Only the frame opening and closing hides the list, not each step inside it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page])
+
+  // Inside the page, each step keeps its own scroll: a step back puts it where it was.
+  React.useLayoutEffect(() => {
+    if (!page) return
+    const key = historyEntryKey() ?? pathname
+    const before = stepKey.current
+    stepKey.current = key
+    if (before === null || before === key) return
+    restoreScroll(stepScroll.current.get(key) ?? 0)
+  }, [page, pathname])
+  React.useEffect(() => {
+    if (!page) return
+    const onScroll = () => {
+      if (stepKey.current) stepScroll.current.set(stepKey.current, window.scrollY)
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [page])
 
   // Unsaved changes: a spare history entry catches the browser's back while we ask.
   const [dirty, setDirtyState] = React.useState(false)
@@ -241,8 +380,22 @@ function Host({
 
   const titleId = React.useId()
   const frame = React.useMemo<Frame>(
-    () => ({ mode: "dialog", labels: t, titleId, depth, back, close, setDirty }),
-    [t, titleId, depth, back, close, setDirty],
+    () => ({
+      mode: presentation === "page" ? "page" : "dialog",
+      routed: true,
+      labels: t,
+      titleId,
+      depth,
+      back,
+      close,
+      previous,
+      setDirty,
+      setPresentation: setOverride,
+      registerTitle,
+    }),
+    // `previous` is rebuilt every render; its parts are what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t, presentation, titleId, depth, back, close, previous?.href, previous?.label, setDirty, registerTitle],
   )
 
   // Tell the list (and anyone else) when the dialog opens and closes.
@@ -260,9 +413,15 @@ function Host({
 
   return (
     <FrameContext.Provider value={frame}>
-      {open && originNow ? <RoutedDialogFrame origin={originNow}>
-          {children}
-        </RoutedDialogFrame> : children}
+      {open && originNow ? (
+        presentation === "page" ? (
+          <RoutedPageFrame origin={originNow}>{children}</RoutedPageFrame>
+        ) : (
+          <RoutedDialogFrame origin={originNow}>{children}</RoutedDialogFrame>
+        )
+      ) : (
+        children
+      )}
       <Dialog
         open={!!asking}
         onOpenChange={(o) => {
@@ -307,6 +466,29 @@ function Host({
         </DialogContent>
       </Dialog>
     </FrameContext.Provider>
+  )
+}
+
+/**
+ * The page presentation: the content in the work area of the shell, under its header. The list is
+ * hidden by the host. There is no Esc, no click outside and no swipe: it is a page, and ← goes back.
+ */
+function RoutedPageFrame({ origin, children }: { origin: string; children: React.ReactNode }) {
+  const { titleId } = React.useContext(FrameContext)
+  const pathname = usePathname()
+  return (
+    <React.ViewTransition name={routedTransitionName(origin)} share="routed-zoom" default="none">
+      <section
+        aria-labelledby={titleId}
+        data-slot="routed-dialog"
+        data-presentation="page"
+        className="flex flex-1 flex-col px-4 pt-4 md:px-6 md:pt-6"
+      >
+        <React.ViewTransition key={pathname} enter="routed-fade" exit="routed-fade" default="none">
+          <div className="flex flex-1 flex-col">{children}</div>
+        </React.ViewTransition>
+      </section>
+    </React.ViewTransition>
   )
 }
 
@@ -404,11 +586,15 @@ async function goBackAnimated(steps: number, closing: boolean, origin: string | 
   const set = (el: HTMLElement | null | undefined, cls: string) => {
     el?.style.setProperty("view-transition-name", name)
     el?.style.setProperty("view-transition-class", cls)
+    el?.setAttribute("data-vt-temp", "")
   }
   const unset = (el: HTMLElement | null | undefined) => {
     el?.style.removeProperty("view-transition-name")
     el?.style.removeProperty("view-transition-class")
+    el?.removeAttribute("data-vt-temp")
   }
+  // A transition cut short leaves its names behind: clear them before naming again.
+  for (const stale of document.querySelectorAll<HTMLElement>("[data-vt-temp]")) unset(stale)
   set(panel, closing ? "routed-zoom" : "routed-fade")
   let originEl: HTMLElement | null = null
   const transition = document.startViewTransition(async () => {
@@ -421,11 +607,15 @@ async function goBackAnimated(steps: number, closing: boolean, origin: string | 
     originEl = link?.closest<HTMLElement>("li, tr") ?? link ?? null
     set(originEl, "routed-zoom")
   })
+  // A transition skipped or interrupted (a quick tap, another transition starting) rejects these.
+  transition.ready.catch(() => {})
   await transition.updateCallbackDone.catch(() => {})
-  transition.finished.finally(() => {
-    unset(panel)
-    unset(originEl)
-  })
+  transition.finished
+    .catch(() => {})
+    .finally(() => {
+      unset(panel)
+      unset(originEl)
+    })
 }
 
 /** On the Celular: drag the header, or the body when it is scrolled to the top, down to close. */
@@ -493,14 +683,22 @@ function useSwipeDown(ref: React.RefObject<HTMLDivElement | null>, onClose: () =
  */
 export function RoutedDialog({
   chrome = "default",
+  presentation,
   children,
 }: {
+  /** Overrides the host's presentation for this route, e.g. `"dialog"` for a short action. */
+  presentation?: RoutedPresentation
   /** `"none"`: the content brings its own top bar (a `MobileFlow`), and the frame draws no header. */
   chrome?: "default" | "none"
   children: React.ReactNode
 }) {
   const ref = React.useRef<HTMLDivElement>(null)
-  const { titleId } = React.useContext(FrameContext)
+  const { titleId, setPresentation } = React.useContext(FrameContext)
+  React.useLayoutEffect(() => {
+    if (!presentation) return
+    setPresentation(presentation)
+    return () => setPresentation(undefined)
+  }, [presentation, setPresentation])
   // Focus: the first field of a form, else the title. The content may still be streaming (a skeleton
   // under Suspense), so wait for it, unless the user has already moved the focus inside.
   React.useEffect(() => {
@@ -540,12 +738,15 @@ export function RoutedDialog({
 /** The full page at the same URL as the dialog (direct access, F5), with the same content. */
 export function RoutedPage({
   backHref,
+  backLabel,
   labels,
   className,
   children,
 }: {
   /** Where ← goes: the list. */
   backHref: string
+  /** Name of where ← goes ("Orders"), shown next to the arrow. */
+  backLabel?: string
   /** Partial overrides, merged over `defaultRoutedDialogLabels`. */
   labels?: Partial<RoutedDialogLabels>
   className?: string
@@ -554,15 +755,28 @@ export function RoutedPage({
   const t = React.useMemo(() => mergeLabels(defaultRoutedDialogLabels, labels), [labels])
   const titleId = React.useId()
   const frame = React.useMemo<Frame>(
-    () => ({ mode: "page", labels: t, titleId, depth: 1, back: noop, close: noop, backHref, setDirty: noop }),
-    [t, titleId, backHref],
+    () => ({
+      mode: "page",
+      routed: false,
+      labels: t,
+      titleId,
+      depth: 1,
+      back: noop,
+      close: noop,
+      backHref,
+      backLabel,
+      setDirty: noop,
+      setPresentation: noop,
+      registerTitle: noop,
+    }),
+    [t, titleId, backHref, backLabel],
   )
   return (
     <FrameContext.Provider value={frame}>
       <section
         aria-labelledby={titleId}
         data-slot="routed-page"
-        className={cn("flex w-full flex-1 flex-col px-4 pt-4 md:p-6", className)}
+        className={cn("flex w-full flex-1 flex-col px-4 pt-4 md:px-6 md:pt-6", className)}
       >
         {children}
       </section>
@@ -570,51 +784,86 @@ export function RoutedPage({
   )
 }
 
-/** Title block, with ← (after navigating inside, or to the list on the full page) and ×. */
-export function RoutedDialogHeader({ className, children, ...props }: React.ComponentProps<"div">) {
-  const { mode, labels, depth, back, close, backHref } = React.useContext(FrameContext)
-  const backButton =
-    mode === "page" ? (
-      backHref ? (
-        <Button asChild variant="ghost" size="icon-sm" className="-ml-1.5">
-          <Link href={backHref} aria-label={labels.back}>
-            <ArrowLeft aria-hidden />
-          </Link>
-        </Button>
-      ) : null
-    ) : depth > 1 ? (
-      <Button variant="ghost" size="icon-sm" aria-label={labels.back} onClick={() => back()} className="-ml-1.5">
+/** The ← of a page: one step back, with the name of where it goes. */
+function PageBack() {
+  const { routed, labels, back, backHref, backLabel, previous } = React.useContext(FrameContext)
+  const href = routed ? previous?.href : backHref
+  const name = routed ? previous?.label : backLabel
+  if (!href) return null
+  // The full page goes to the list with a normal navigation; a step inside the frame goes back in the history.
+  const Anchor = routed ? "a" : Link
+  return (
+    <Button asChild variant="ghost" size="sm" className="-ml-2 self-start">
+      <Anchor
+        href={href}
+        aria-label={name ? labels.backTo(name) : labels.back}
+        onClick={(e) => {
+          if (!routed || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+            return
+          // One step back in the history, as the browser's back does, instead of a new entry.
+          e.preventDefault()
+          back()
+        }}
+      >
         <ArrowLeft aria-hidden />
-      </Button>
-    ) : null
+        {name}
+      </Anchor>
+    </Button>
+  )
+}
+
+/**
+ * Title block. In a dialog: ← after navigating inside, and ×. In a page: a single ← above, with the
+ * name of where it goes, and no ×.
+ */
+export function RoutedDialogHeader({ className, children, ...props }: React.ComponentProps<"div">) {
+  const { mode, labels, depth, back, close } = React.useContext(FrameContext)
+  if (mode === "page")
+    return (
+      <div
+        data-slot="routed-dialog-header"
+        className={cn("flex shrink-0 flex-col items-start gap-2 pb-4", className)}
+        {...props}
+      >
+        <PageBack />
+        <div className="flex min-w-0 flex-col gap-0.5 self-stretch">{children}</div>
+      </div>
+    )
   return (
     <div
       data-slot="routed-dialog-header"
       className={cn(
-        "flex shrink-0 items-start gap-2",
-        mode === "dialog"
-          ? "touch-none border-b p-4 pt-[calc(1rem+env(safe-area-inset-top))] md:touch-auto md:pt-4"
-          : "pb-4",
+        "flex shrink-0 items-start gap-2 touch-none border-b p-4 pt-[calc(1rem+env(safe-area-inset-top))] md:touch-auto md:pt-4",
         className,
       )}
       {...props}
     >
-      {backButton}
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</div>
-      {mode === "dialog" ? (
-        <Button variant="ghost" size="icon-sm" aria-label={labels.close} onClick={() => close()} className="-mr-1.5">
-          <X aria-hidden />
+      {depth > 1 ? (
+        <Button variant="ghost" size="icon-sm" aria-label={labels.back} onClick={() => back()} className="-ml-1.5">
+          <ArrowLeft aria-hidden />
         </Button>
       ) : null}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</div>
+      <Button variant="ghost" size="icon-sm" aria-label={labels.close} onClick={() => close()} className="-mr-1.5">
+        <X aria-hidden />
+      </Button>
     </div>
   )
 }
 
 export function RoutedDialogTitle({ className, ...props }: React.ComponentProps<"h2">) {
-  const { mode, titleId } = React.useContext(FrameContext)
+  const { mode, titleId, registerTitle } = React.useContext(FrameContext)
+  const pathname = usePathname()
+  const ref = React.useRef<HTMLHeadingElement>(null)
+  // The next step names its ← after this title.
+  React.useLayoutEffect(() => {
+    const text = ref.current?.textContent
+    if (text) registerTitle(pathname, text)
+  })
   const Heading = mode === "page" ? "h1" : "h2"
   return (
     <Heading
+      ref={ref}
       id={titleId}
       tabIndex={-1}
       data-slot="routed-dialog-title"
@@ -635,7 +884,7 @@ export function RoutedDialogBody({ className, ...props }: React.ComponentProps<"
       data-slot="routed-dialog-body"
       className={cn(
         "flex flex-col gap-4",
-        mode === "dialog" ? "min-h-0 flex-1 overflow-y-auto overscroll-contain py-4" : "py-2",
+        mode === "dialog" ? "min-h-0 flex-1 overflow-y-auto overscroll-contain py-4" : "flex-1 py-2",
         className,
       )}
       {...props}
@@ -643,7 +892,7 @@ export function RoutedDialogBody({ className, ...props }: React.ComponentProps<"
   )
 }
 
-/** Actions row; fixed at the bottom of the dialog and clear of the home indicator on the Celular. */
+/** Actions row; fixed at the bottom of the dialog or the page, clear of the home indicator on the Celular. */
 export function RoutedDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   const { mode } = React.useContext(FrameContext)
   return (
@@ -653,7 +902,7 @@ export function RoutedDialogFooter({ className, ...props }: React.ComponentProps
         "flex shrink-0 flex-wrap items-center justify-end gap-2 border-t bg-background p-4",
         mode === "dialog"
           ? "pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4"
-          : "sticky bottom-0 -mx-4 mt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:static md:mx-0 md:border-t-0 md:px-0 md:pb-0",
+          : "sticky bottom-0 -mx-4 mt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:-mx-6 md:px-6",
         className,
       )}
       {...props}
