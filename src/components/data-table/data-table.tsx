@@ -649,12 +649,18 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
     const start = setTimeout(() => {
       visibleRef.current.scrollToIndex?.(target, "start")
       // Once the virtualizer has placed it, put the record exactly where it was on screen.
-      correct = setTimeout(() => {
+      // A busy machine can take longer than that to render it: look again for a second before giving up.
+      const place = (left: number) => {
         const container = isDesktop && !media ? bodyRef.current : cardsRef.current
         const el = container?.querySelector<HTMLElement>(`:scope > [data-index="${target}"]`)
+        if (!el && left > 0) {
+          correct = setTimeout(() => place(left - 1), 50)
+          return
+        }
         if (el) window.scrollBy(0, el.getBoundingClientRect().top - pending.offset)
         setPending(null)
-      }, 120)
+      }
+      correct = setTimeout(() => place(20), 120)
     }, 80)
     return () => {
       clearTimeout(start)

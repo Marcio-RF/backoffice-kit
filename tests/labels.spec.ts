@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { hydrated } from "./support/detail"
 
 const people = (page: Page) => page.getByRole("region", { name: "Pessoas", exact: true })
 
@@ -21,7 +22,9 @@ test.describe("Labels on the fixtures page (Portuguese)", () => {
   })
 
   test("empty state is shown in Portuguese", async ({ page }) => {
-    await people(page).getByRole("searchbox", { name: "Pesquisar" }).fill("zzz")
+    const search = people(page).getByRole("searchbox", { name: "Pesquisar" })
+    await hydrated(search)
+    await search.fill("zzz")
     await expect(people(page).getByRole("cell", { name: "Sem resultados." })).toBeVisible()
   })
 

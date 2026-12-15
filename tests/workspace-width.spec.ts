@@ -16,7 +16,9 @@ const width = (page: Page, selector: string) =>
 test.describe("Workspace width at 1920px", () => {
   test("Orders fills the SidebarInset", async ({ page }) => {
     await page.goto("/orders")
-    await expect(page.getByRole("status")).toHaveText("50 of 2,000 orders")
+    // A 50-row page may not fill a 1080px-tall viewport, so the list can legitimately
+    // auto-load the next page: wait for the list to show data, not for an exact count.
+    await expect(page.getByRole("status")).toHaveText(/^\d+ of 2,000 orders$/)
     const inner = await insetInnerWidth(page)
     expect(inner).toBeGreaterThan(1500)
     expect(await width(page, "[data-slot='page-container']")).toBeCloseTo(inner, 0)

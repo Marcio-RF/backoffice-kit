@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { undersizedTargets } from "./support/touch-targets"
-import { backLink, detailOf } from "./support/detail"
+import { backLink, detailOf, openRow } from "./support/detail"
 
 const loadedOf = async (page: Page) => {
   const text = await page.getByRole("status").innerText()
@@ -21,8 +21,23 @@ async function scrollDeep(page: Page) {
       return loadedOf(page)
     })
     .toBeGreaterThanOrEqual(150)
-  // Let the pages in flight land, then stand still.
-  await page.waitForTimeout(500)
+  // Stand in the middle of what was loaded: at the very end the list keeps asking for the next page.
+  await page.evaluate(() => window.scrollTo(0, Math.round(document.documentElement.scrollHeight / 2)))
+  // Let the pages in flight land, then stand still: nothing busy, and the count unchanged between two looks.
+  let last = -1
+  await expect
+    .poll(
+      async () => {
+        // Busy: the first page or a refresh (aria-busy), or one more page on its way (skeleton rows).
+        const busy = (await page.locator("table[aria-busy], table [data-slot='skeleton']").count()) > 0
+        const now = await loadedOf(page)
+        const settled = !busy && now === last
+        last = now
+        return settled
+      },
+      { intervals: [300] },
+    )
+    .toBe(true)
   const loaded = await loadedOf(page)
   return { loaded, y: await scrollY(page) }
 }
@@ -35,7 +50,7 @@ test.describe("Detalhe in page presentation at 1280px", () => {
   }) => {
     await page.goto("/orders")
     await expect(page.getByRole("status")).toHaveText("50 of 2,000 orders")
-    await rows(page).nth(3).click()
+    await openRow(rows(page).nth(3))
     await expect(page).toHaveURL(/\/orders\/ORD-\d+$/)
     await expect(detailOf(page)).toBeVisible()
     await expect(page.getByRole("dialog")).toHaveCount(0)
@@ -57,7 +72,7 @@ test.describe("Detalhe in page presentation at 1280px", () => {
     await page.goto("/orders")
     await expect(page.getByRole("status")).toHaveText("50 of 2,000 orders")
     const href = (await rows(page).nth(3).getByRole("link").first().getAttribute("href"))!
-    await rows(page).nth(3).click()
+    await openRow(rows(page).nth(3))
     await expect(detailOf(page).getByRole("heading", { level: 1 })).toBeFocused()
     await backLink(page, "Orders").click()
     await expect(detailOf(page)).toBeHidden()
@@ -67,7 +82,7 @@ test.describe("Detalhe in page presentation at 1280px", () => {
   test("there is no ×, no Esc and no outside click: only the ← and the browser close it", async ({ page }) => {
     await page.goto("/orders")
     await expect(page.getByRole("status")).toHaveText("50 of 2,000 orders")
-    await rows(page).nth(3).click()
+    await openRow(rows(page).nth(3))
     await expect(detailOf(page)).toBeVisible()
     await expect(detailOf(page).getByRole("button", { name: "Close" })).toHaveCount(0)
     await expect(detailOf(page).getByRole("link", { name: /^Back/ })).toHaveCount(1)
@@ -112,7 +127,7 @@ test.describe("Detalhe in page presentation at 1280px", () => {
     await page.setViewportSize({ width: 1280, height: 200 })
     await page.goto("/orders")
     await expect(page.getByRole("status")).toHaveText("50 of 2,000 orders")
-    await rows(page).nth(3).click()
+    await openRow(rows(page).nth(3))
     await expect(detailOf(page)).toBeVisible()
     const orderTitle = await detailOf(page).getByRole("heading", { level: 1 }).innerText()
     const orderUrl = page.url()
@@ -150,7 +165,7 @@ test.describe("Detalhe in page presentation at 1280px", () => {
   test("the browser's back inside the page goes one step back, as the ← does", async ({ page }) => {
     await page.goto("/orders")
     await expect(page.getByRole("status")).toHaveText("50 of 2,000 orders")
-    await rows(page).nth(3).click()
+    await openRow(rows(page).nth(3))
     const orderTitle = await detailOf(page).getByRole("heading", { level: 1 }).innerText()
     const orderUrl = page.url()
     await detailOf(page).getByRole("link", { name: orderTitle }).click()
@@ -164,7 +179,7 @@ test.describe("Detalhe in page presentation at 1280px", () => {
   test("F5 on the record opens the full page with the same content", async ({ page }) => {
     await page.goto("/orders")
     await expect(page.getByRole("status")).toHaveText("50 of 2,000 orders")
-    await rows(page).nth(3).click()
+    await openRow(rows(page).nth(3))
     const title = await detailOf(page).getByRole("heading", { level: 1 }).innerText()
     const url = page.url()
     await page.reload()
@@ -209,7 +224,7 @@ test.describe("Detalhe in page presentation at 1280px", () => {
   test("the footer actions stay at the bottom of the work area", async ({ page }) => {
     await page.goto("/orders")
     await expect(page.getByRole("status")).toHaveText("50 of 2,000 orders")
-    await rows(page).nth(3).click()
+    await openRow(rows(page).nth(3))
     const footer = page.locator("[data-slot='routed-dialog-footer']")
     await expect(footer.getByRole("button", { name: "Copy order ID" })).toBeVisible()
     const { bottom, innerHeight } = await footer.evaluate((el) => ({
