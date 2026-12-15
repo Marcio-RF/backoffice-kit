@@ -129,7 +129,7 @@ export function getCustomerRecord(slug: string): CustomerRecord | undefined {
       title: `Order ${o.id}`,
       detail: `${o.channel}, ${o.status.replace("_", " ")}`,
       amount: o.amount,
-      href: `/orders/${o.id}`,
+      href: `/orders/${o.id}?from=customer`,
     })),
     ...installments
       .filter((i) => i.state === "paid")
@@ -140,7 +140,7 @@ export function getCustomerRecord(slug: string): CustomerRecord | undefined {
         title: "Payment received",
         detail: `Instalment ${i.number} of 3, ${i.orderId}`,
         amount: i.amount,
-        href: `/orders/${i.orderId}`,
+        href: `/orders/${i.orderId}?from=customer`,
       })),
     ...messages.map<TimelineEvent>((m) => ({
       id: `message-${m.id}`,
@@ -148,7 +148,7 @@ export function getCustomerRecord(slug: string): CustomerRecord | undefined {
       at: m.at,
       title: m.from === "customer" ? "Message received" : "Message sent",
       detail: m.text,
-      href: `/orders/${m.orderId}`,
+      href: `/orders/${m.orderId}?from=customer`,
     })),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))

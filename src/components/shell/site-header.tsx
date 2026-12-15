@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { useBreadcrumbTrailValue } from "@/lib/breadcrumb-trail";
 import { segmentLabels } from "@/lib/nav";
 import { mergeLabels } from "@/lib/labels";
 
@@ -54,13 +55,17 @@ export function SiteHeader({ labels }: { labels?: Partial<SiteHeaderLabels> }) {
 
 function Crumbs({ overview }: { overview: string }) {
   const pathname = usePathname();
+  // A Detalhe that declares its trail (useBreadcrumbTrail) decides; otherwise the path does.
+  const trail = useBreadcrumbTrailValue();
   const segments = pathname.split("/").filter(Boolean);
   const crumbs = [
     { href: "/", label: overview },
-    ...segments.map((s, i) => ({
-      href: `/${segments.slice(0, i + 1).join("/")}`,
-      label: segmentLabels[s] ?? s,
-    })),
+    ...(trail
+      ? trail.map((c, i) => ({ href: c.href ?? `#${i}`, label: c.label }))
+      : segments.map((s, i) => ({
+          href: `/${segments.slice(0, i + 1).join("/")}`,
+          label: segmentLabels[s] ?? s,
+        }))),
   ];
 
   return (

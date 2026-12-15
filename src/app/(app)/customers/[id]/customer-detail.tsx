@@ -159,7 +159,7 @@ export async function CustomerDetail({
                       key={i.id}
                       title={`${currency.format(i.amount)} overdue`}
                       detail={`Instalment ${i.number} of 3, due ${shortDate.format(new Date(i.dueAt))}`}
-                      action={<RowAction href={`/orders/${i.orderId}`}>Collect</RowAction>}
+                      action={<RowAction href={`/orders/${i.orderId}?from=customer`}>Collect</RowAction>}
                     />
                   ))}
                   {pending.map((o) => (
@@ -167,7 +167,7 @@ export async function CustomerDetail({
                       key={o.id}
                       title={`${o.id} is pending`}
                       detail={`${currency.format(o.amount)}, placed ${shortDate.format(new Date(o.createdAt))}`}
-                      action={<RowAction href={`/orders/${o.id}`}>Review</RowAction>}
+                      action={<RowAction href={`/orders/${o.id}?from=customer`}>Review</RowAction>}
                     />
                   ))}
                 </RecordAttentionList>
@@ -186,7 +186,7 @@ export async function CustomerDetail({
                       key={o.id}
                       title={`${o.id} is ${statusMeta[o.status].label.toLowerCase()}`}
                       detail={currency.format(o.amount)}
-                      action={<RowAction href={`/orders/${o.id}`}>Open</RowAction>}
+                      action={<RowAction href={`/orders/${o.id}?from=customer`}>Open</RowAction>}
                     />
                   ))}
                 </RecordAttentionList>
@@ -287,7 +287,7 @@ export async function CustomerDetail({
                   <p className="font-medium">{item.name}</p>
                   <p className="flex items-center justify-between gap-2 text-sm text-muted-foreground tabular-nums">
                     <span>{currency.format(item.price)}</span>
-                    <Link href={`/orders/${item.orderId}`} className="underline-offset-4 hover:underline">
+                    <Link href={`/orders/${item.orderId}?from=customer`} className="underline-offset-4 hover:underline">
                       {item.orderId}
                     </Link>
                   </p>
@@ -305,7 +305,7 @@ export async function CustomerDetail({
                 .map((o) => (
                   <li key={o.id} className="flex flex-col gap-2 rounded-xl border p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <Link href={`/orders/${o.id}`} className="font-mono text-sm font-medium underline-offset-4 hover:underline">
+                      <Link href={`/orders/${o.id}?from=customer`} className="font-mono text-sm font-medium underline-offset-4 hover:underline">
                         {o.id}
                       </Link>
                       <span className="tabular-nums">{currency.format(o.amount)}</span>
@@ -353,7 +353,7 @@ export async function CustomerDetail({
                 return (
                   <li key={o.id}>
                     <Link
-                      href={`/orders/${o.id}`}
+                      href={`/orders/${o.id}?from=customer`}
                       className="flex min-h-11 items-center justify-between gap-3 px-4 py-2 outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                     >
                       <span className="flex min-w-0 flex-col">
