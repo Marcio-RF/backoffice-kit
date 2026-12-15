@@ -95,7 +95,7 @@ O conteúdo usa `RoutedDialogHeader`, `RoutedDialogTitle`, `RoutedDialogDescript
 - os formulários que contavam com o `max-w-7xl` para não esticar passam a envolver-se em `FormLayout` (~960px);
 - novos: `cardVariant="media"` e `getImage` na `DataTable`, `useBreadcrumbTrail` / `BreadcrumbTrail` (`src/lib/breadcrumb-trail.tsx`, instalado com o shell e o `routed-dialog`), `FormLayout`, os blocos da Ficha de registo (`record-sheet`, em `@backoffice/examples`) e os padrões em [`docs/padroes/`](docs/padroes/README.md).
 
-Para atualizar um projeto da v0.3.x, ver **Migrar da v0.3.x para a v0.4.0**. A nota da versão está em [`docs/releases/v0.4.0.md`](docs/releases/v0.4.0.md).
+Para atualizar um projeto da v0.3.x, ver **Migrar da v0.3.x para a v0.4.0**. A nota da versão está em [`docs/releases/v0.4.0.md`](docs/releases/v0.4.0.md); a [v0.4.1](docs/releases/v0.4.1.md) corrige o contraste dos estados no modo claro.
 
 **O que mudou na v0.3.1:** o menu ⌘K abria com erro (`Cannot read properties of undefined (reading 'subscribe')`), porque o `CommandDialog` atual do shadcn já não envolve o conteúdo num `<Command>`. O `command-menu.tsx` passa a pôr o seu próprio `<Command>` dentro do `CommandDialog`. Quem instalou a v0.3.0 aplica a mesma mudança no seu `command-menu.tsx`.
 
@@ -145,11 +145,11 @@ O projeto precisa de Next.js com App Router, Tailwind v4 e shadcn inicializado (
 
    ```json
    "registries": {
-     "@backoffice": "https://raw.githubusercontent.com/Marcio-RF/backoffice-kit/v0.4.0/public/r/{name}.json"
+     "@backoffice": "https://raw.githubusercontent.com/Marcio-RF/backoffice-kit/v0.4.1/public/r/{name}.json"
    }
    ```
 
-   O URL com a tag (`v0.4.0`) fixa a versão: o que instalar hoje é o que instalará amanhã. Quem quiser sempre a última versão troca `v0.4.0` por `main`, que serve direto o que for commitado em `public/r/`. Para testar mudanças antes do push, corra `pnpm dev` neste repositório e use `http://localhost:3000/r/{name}.json`.
+   O URL com a tag (`v0.4.1`) fixa a versão: o que instalar hoje é o que instalará amanhã. Quem quiser sempre a última versão troca `v0.4.1` por `main`, que serve direto o que for commitado em `public/r/`. Para testar mudanças antes do push, corra `pnpm dev` neste repositório e use `http://localhost:3000/r/{name}.json`.
 
 2. Instale o que precisar:
 
@@ -172,7 +172,7 @@ Os ficheiros instalados passam a ser do projeto. Para receber uma versão nova d
 
 Para um projeto que já instalou os blocos (por exemplo, o Donna ERP). Os ficheiros instalados são do projeto: reveja o diff de cada `shadcn add` antes de aceitar.
 
-1. No `components.json`, troque a tag do URL do registry de `v0.3.x` para `v0.4.0`.
+1. No `components.json`, troque a tag do URL do registry de `v0.3.x` para `v0.4.1` (a v0.4.0 com o contraste dos estados corrigido).
 2. Reinstale e reveja o diff de cada bloco:
 
    ```bash
