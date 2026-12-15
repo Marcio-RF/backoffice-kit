@@ -68,7 +68,12 @@ function useTabsMarker(
       if (variant === "line")
         next = vertical
           ? { ...next, left: next.left + next.width + 2, width: 2 }
-          : { ...next, top: next.top + next.height + 3, height: 2 }
+          : {
+              ...next,
+              // Over the bottom border of a list that has one; below the tab otherwise.
+              top: next.top + next.height + (parseFloat(getComputedStyle(list).borderBottomWidth) > 0 ? -2 : 3),
+              height: 2,
+            }
       const before = last.current
       if (before && (before.left !== next.left || before.top !== next.top)) {
         const forward = vertical ? next.top > before.top : next.left > before.left

@@ -204,6 +204,10 @@
         {
           "path": "src/lib/labels.ts",
           "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/breadcrumb-trail.tsx",
+          "type": "registry:lib"
         }
       ]
     },
@@ -542,6 +546,10 @@
           "path": "src/app/(app)/@modal/[...catchAll]/page.tsx",
           "type": "registry:page",
           "target": "app/(app)/@modal/[...catchAll]/page.tsx"
+        },
+        {
+          "path": "src/lib/breadcrumb-trail.tsx",
+          "type": "registry:lib"
         }
       ]
     },

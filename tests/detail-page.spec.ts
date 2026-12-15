@@ -125,7 +125,7 @@ test.describe("Detalhe in page presentation at 1280px", () => {
     await link.evaluate((el) => (el as HTMLElement).click())
     await expect(page).toHaveURL(/\/customers\//)
     await expect(detailOf(page)).toBeVisible()
-    await expect(detailOf(page).getByText("Recent orders")).toBeVisible()
+    await expect(detailOf(page).locator("[data-slot='record-hero']")).toBeVisible()
     await expect.poll(() => scrollY(page)).toBeLessThan(5)
     // One frame only, and its ← is named after where it goes: the record it came from.
     await expect(page.locator("[data-slot='routed-dialog']")).toHaveCount(1)

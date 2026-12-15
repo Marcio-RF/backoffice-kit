@@ -59,6 +59,12 @@ async function recordTransitions(page: Page) {
 }
 const recorded = (page: Page) => page.evaluate(() => (window as unknown as { __vt: Recorded[] }).__vt)
 
+/** The Orders tab of the Ficha, where the orders are links. */
+async function openOrdersTab(page: Page) {
+  await detailOf(page).getByRole("tab", { name: "Orders" }).click()
+  await expect(detailOf(page).getByRole("link", { name: /^ORD-/ }).first()).toBeVisible()
+}
+
 const cards = (page: Page) => page.getByRole("list", { name: "Customers" }).getByRole("listitem")
 const withPhoto = (page: Page) => cards(page).filter({ has: page.locator("[data-slot='card-image'] img") })
 
@@ -85,7 +91,7 @@ test.describe("Movimento at 1440px", () => {
     const card = withPhoto(page).first()
     const src = await card.locator("[data-slot='card-image'] img").getAttribute("src")
     await card.click()
-    const highlight = detailOf(page).locator("[data-slot='routed-dialog-highlight']")
+    const highlight = detailOf(page).locator("[data-slot='record-hero-image']")
     await expect(highlight).toBeVisible()
     await expect(highlight.locator("img")).toHaveAttribute("src", src!)
   })
@@ -148,6 +154,7 @@ test.describe("Movimento at 1440px", () => {
     await cards(page).first().click()
     await expect(detailOf(page)).toBeVisible()
     await page.waitForTimeout(1000)
+    await openOrdersTab(page)
     const before = (await recorded(page)).length
     await detailOf(page).getByRole("link", { name: /^ORD-/ }).first().click()
     await expect(page).toHaveURL(/\/orders\/ORD-/)
@@ -181,12 +188,12 @@ test.describe("Movimento at 1440px", () => {
             .filter((a) => (a as CSSAnimation).animationName?.startsWith("routed-enter")).length,
       )
     expect(await running()).toBe(0)
-    await detailOf(page).getByRole("tab", { name: "Details" }).click()
+    await detailOf(page).getByRole("tab", { name: "Profile" }).click()
     await expect(detailOf(page).getByRole("tabpanel")).toContainText("Email")
     expect(await running()).toBe(0)
     await expect(detailOf(page)).not.toHaveAttribute("data-entering", "")
     // A step forward and back inside the page does not bring it back either.
-    await detailOf(page).getByRole("tab", { name: "Orders" }).click()
+    await openOrdersTab(page)
     await detailOf(page).getByRole("link", { name: /^ORD-/ }).first().click()
     await expect(page).toHaveURL(/\/orders\/ORD-/)
     await expect(detailOf(page)).not.toHaveAttribute("data-entering", "")
@@ -201,8 +208,8 @@ test.describe("Movimento at 1440px", () => {
     await expect(detailOf(page)).toBeVisible()
     await page.waitForTimeout(1000)
     const marker = detailOf(page).locator("[data-slot='tabs-indicator']")
-    const orders = detailOf(page).getByRole("tab", { name: "Orders" })
-    const details = detailOf(page).getByRole("tab", { name: "Details" })
+    const orders = detailOf(page).getByRole("tab", { name: "Timeline" })
+    const details = detailOf(page).getByRole("tab", { name: "Profile" })
     await expect(orders).toHaveAttribute("data-state", "active")
     const x = async () => (await marker.boundingBox())!.x
     const from = await x()
@@ -237,7 +244,7 @@ test.describe("Movimento at 1440px", () => {
     // The tab marker does not slide either.
     await page.waitForTimeout(1000)
     const marker = detailOf(page).locator("[data-slot='tabs-indicator']")
-    await detailOf(page).getByRole("tab", { name: "Details" }).click()
+    await detailOf(page).getByRole("tab", { name: "Profile" }).click()
     const transition = await marker.evaluate((el) => getComputedStyle(el).transitionDuration)
     expect(transition).toMatch(/^0s(, 0s)*$/)
     const slide = await detailOf(page)
@@ -253,6 +260,7 @@ test.describe("Movimento at 1440px", () => {
     await page.goto("/customers")
     await cards(page).first().click()
     await expect(detailOf(page)).toBeVisible()
+    await openOrdersTab(page)
     await detailOf(page).getByRole("link", { name: /^ORD-/ }).first().click()
     await expect(page).toHaveURL(/\/orders\/ORD-/)
     await backLink(page).click()

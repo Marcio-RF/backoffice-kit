@@ -234,6 +234,15 @@ function useElementWidth(ref: React.RefObject<HTMLElement | null>, on: boolean) 
   return width
 }
 
+/**
+ * Whether the element takes part in the layout. A list kept hidden under a Detalhe in page presentation does
+ * not: nothing on it is on screen, so it must not ask for more pages. `offsetParent` is the fallback for
+ * browsers without `checkVisibility()`.
+ */
+function isShown(el: HTMLElement | null) {
+  return !!el && (el.checkVisibility?.() ?? el.offsetParent !== null)
+}
+
 /** Rows rendered before hydration, when the visible form is not known yet. */
 const unhydratedRows = 20
 
@@ -468,8 +477,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
   React.useEffect(() => {
     if (!server || visible.last < 0) return
     // Hidden under a Detalhe in page presentation: nothing on screen asks for more.
-    const region = regionRef.current
-    if (!region || !(region.checkVisibility?.() ?? region.offsetParent !== null)) return
+    if (!isShown(regionRef.current)) return
     const rowSize = media ? (isDesktop ? mediaRowEstimate : mediaCardEstimate) : isDesktop ? rowHeight : 72
     const screen = Math.ceil(window.innerHeight / rowSize) * (media ? perRow : 1)
     if (lastRecord >= loaded - 1 - screen) fetchNext()

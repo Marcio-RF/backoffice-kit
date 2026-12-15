@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { useBreadcrumbTrailValue } from "@/lib/breadcrumb-trail"
 import { mergeLabels } from "@/lib/labels"
 import { dispatchRoutedDialogEvent, recallRoutedImage, routedImageName, routedTransitionName } from "@/lib/routed"
 import { cn } from "@/lib/utils"
@@ -346,10 +347,15 @@ function Host({
 
   const page = open && presentation === "page"
   const previousPath = depth > 1 ? steps[depth - 2] : ""
+  // The declared trail (useBreadcrumbTrail) names the ← when its previous item is where the ← goes;
+  // else the title read from that screen does.
+  const trail = useBreadcrumbTrailValue()
+  const trailPrevious = trail && trail.length > 1 ? trail[trail.length - 2] : undefined
+  const previousHref = previousPath || listPath || "/"
   const previous = page
     ? {
-        href: previousPath || listPath || "/",
-        label: titles[previousPath || listPath || ""],
+        href: previousHref,
+        label: (trailPrevious?.href === previousHref ? trailPrevious.label : undefined) ?? titles[previousHref],
       }
     : undefined
 
@@ -1035,6 +1041,22 @@ function initialsOf(text: string) {
 }
 
 /**
+ * What the image of a destaque needs to be the one that flies from the card (and back): its transition name,
+ * only while the screen on show is the one the page opened at, and what the card showed, for the skeleton.
+ * `RecordHeroImage` uses it; so does `RoutedDialogHighlight`.
+ */
+export function useRoutedImageFlight() {
+  const { origin, atOrigin, mode } = React.useContext(FrameContext)
+  const named = !!origin && atOrigin && mode === "page"
+  return {
+    style: named
+      ? ({ viewTransitionName: routedImageName(origin), viewTransitionClass: "routed-image" } as React.CSSProperties)
+      : undefined,
+    remembered: named ? recallRoutedImage(origin) : undefined,
+  }
+}
+
+/**
  * The destaque of a Detalhe: the record's image, large. When the Detalhe was opened from a card, it is the
  * same object as the card's image: it flies from there on opening and lands back on the card on closing,
  * and is the only image that travels. Without an image it shows the initials, as the card does.
@@ -1050,20 +1072,16 @@ export function RoutedDialogHighlight({
   name?: string
   className?: string
 }) {
-  const { origin, atOrigin, mode } = React.useContext(FrameContext)
-  // Only the screen the page opened at is the one the card's image goes to (a dialog leaves the list in view).
-  const named = !!origin && atOrigin && mode === "page"
+  const flight = useRoutedImageFlight()
   // Without props (in the skeleton, before the record arrives) it shows what the card showed.
-  const remembered = imageProp === undefined && nameProp === undefined && origin && atOrigin
-      ? recallRoutedImage(origin)
-      : undefined
+  const remembered = imageProp === undefined && nameProp === undefined ? flight.remembered : undefined
   const image = imageProp ?? remembered?.image ?? null
   const name = nameProp ?? remembered?.name ?? ""
   return (
     <div
       data-slot="routed-dialog-highlight"
       data-initials={image || !name ? undefined : ""}
-      style={named ? { viewTransitionName: routedImageName(origin), viewTransitionClass: "routed-image" } : undefined}
+      style={flight.style}
       className={cn("relative aspect-[5/4] w-full overflow-hidden rounded-lg bg-muted", className)}
     >
       {image ? (

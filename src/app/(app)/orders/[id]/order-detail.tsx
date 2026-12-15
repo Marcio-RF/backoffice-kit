@@ -14,6 +14,7 @@ import { currency, dateTime, statusMeta } from "@/lib/data/orders"
 import { customerSlug, findOrder } from "@/lib/data/orders-store"
 
 import { OrderActions } from "./order-actions"
+import { OrderTrail } from "./order-trail"
 
 /** The Detail of an order: the same content in the dialog and on the full page. */
 export async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -21,8 +22,10 @@ export async function OrderDetail({ params }: { params: Promise<{ id: string }> 
   const order = findOrder(decodeURIComponent(id))
   if (!order) notFound()
   const m = statusMeta[order.status]
+  const customerHref = `/customers/${customerSlug(order)}`
   return (
     <>
+      <OrderTrail id={order.id} customer={order.customer} customerHref={customerHref} />
       <RoutedDialogHeader>
         <RoutedDialogDescription className="font-mono text-xs">{order.id}</RoutedDialogDescription>
         <RoutedDialogTitle>{order.customer}</RoutedDialogTitle>
@@ -37,7 +40,7 @@ export async function OrderDetail({ params }: { params: Promise<{ id: string }> 
           <dt className="text-muted-foreground">Customer</dt>
           <dd className="min-w-0">
             <Link
-              href={`/customers/${customerSlug(order)}`}
+              href={customerHref}
               className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline md:min-h-0"
             >
               {order.customer}
