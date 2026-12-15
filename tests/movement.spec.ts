@@ -139,9 +139,20 @@ test.describe("Movimento at 1440px", () => {
     await expect(detailOf(page)).toBeVisible()
     await page.waitForTimeout(1000)
     const before = (await recorded(page)).length
+    // Watch for the transition from before the click, and remember it: on a slow machine it can be over
+    // by the time a poll starts, and a poll that starts late never sees it.
+    await page.evaluate(() => {
+      const w = window as unknown as { __wayBack?: boolean }
+      w.__wayBack = false
+      const look = () => {
+        if (document.documentElement.matches(":active-view-transition")) w.__wayBack = true
+        else if (!w.__wayBack) requestAnimationFrame(look)
+      }
+      look()
+    })
     await backLink(page, "Customers").click()
     // The way back is on: the browser gives no touch to anyone until it ends.
-    await page.waitForFunction(() => document.documentElement.matches(":active-view-transition"))
+    await page.waitForFunction(() => (window as unknown as { __wayBack?: boolean }).__wayBack === true)
     await page.mouse.click(second.x + second.width / 2, second.y + second.height - 12)
     await expect(page).toHaveURL(new RegExp(`${target}$`))
     await expect(detailOf(page)).toBeVisible()
