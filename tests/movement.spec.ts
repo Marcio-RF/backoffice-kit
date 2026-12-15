@@ -214,18 +214,28 @@ test.describe("Movimento at 1440px", () => {
     const x = async () => (await marker.boundingBox())!.x
     const from = await x()
     expect(Math.abs(from - (await orders.boundingBox())!.x)).toBeLessThan(6)
+    // Sample the marker every frame while the tab is clicked.
+    const sampling = marker.evaluate(
+      (el) =>
+        new Promise<number[]>((resolve) => {
+          const xs: number[] = []
+          const t0 = performance.now()
+          const tick = () => {
+            xs.push(el.getBoundingClientRect().x)
+            if (performance.now() - t0 < 600) requestAnimationFrame(tick)
+            else resolve(xs)
+          }
+          tick()
+        }),
+    )
     await details.click()
-    const seen: number[] = []
-    for (let i = 0; i < 8; i++) {
-      seen.push(await x())
-      await page.waitForTimeout(25)
-    }
+    const seen = await sampling
     const to = (await details.boundingBox())!.x
     expect(seen.some((v) => v > from + 2 && v < to - 2)).toBe(true)
     await expect.poll(x).toBeCloseTo(to, 0)
-    await expect(detailOf(page).locator("[data-slot='tabs']")).toHaveAttribute("data-direction", "forward")
+    await expect(detailOf(page).locator("[data-slot='record-tabs']")).toHaveAttribute("data-direction", "forward")
     await orders.click()
-    await expect(detailOf(page).locator("[data-slot='tabs']")).toHaveAttribute("data-direction", "back")
+    await expect(detailOf(page).locator("[data-slot='record-tabs']")).toHaveAttribute("data-direction", "back")
   })
 
   test("with prefers-reduced-motion nothing moves: opacity and the final state only", async ({ page }) => {

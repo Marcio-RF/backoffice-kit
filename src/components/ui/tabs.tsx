@@ -57,7 +57,7 @@ function useTabsMarker(
     const measure = () => {
       const tab = list.querySelector<HTMLElement>("[role=tab][data-state=active]")
       if (!tab) return setMarker(null)
-      const vertical = list.closest("[data-slot=tabs]")?.getAttribute("data-orientation") === "vertical"
+      const vertical = list.parentElement?.getAttribute("data-orientation") === "vertical"
       let next: Marker = {
         left: tab.offsetLeft,
         top: tab.offsetTop,
@@ -77,9 +77,8 @@ function useTabsMarker(
       const before = last.current
       if (before && (before.left !== next.left || before.top !== next.top)) {
         const forward = vertical ? next.top > before.top : next.left > before.left
-        list
-          .closest("[data-slot=tabs]")
-          ?.setAttribute("data-direction", forward ? "forward" : "back")
+        // The tabs root, whatever block wraps it (it may bring its own data-slot).
+        list.parentElement?.setAttribute("data-direction", forward ? "forward" : "back")
       }
       last.current = next
       setMarker((m) =>

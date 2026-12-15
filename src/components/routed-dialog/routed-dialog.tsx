@@ -213,6 +213,8 @@ function trackViewTransitions() {
       tap = null
       if (!current) return
       await current.transition.updateCallbackDone.catch(() => {})
+      // The screen is laid out again (a list measuring its rows) before it is known what is under the finger.
+      for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve))
       const target = document.elementFromPoint(current.x, current.y)
       if (target instanceof HTMLElement && target !== document.documentElement && target !== document.body) target.click()
     },
@@ -743,7 +745,7 @@ async function goBackAnimated(steps: number, closing: boolean, origin: string | 
   set(panel, name, closing ? "routed-zoom-back" : "routed-step")
   // The image of the destaque is the one that travels back to the card.
   const highlight =
-    closing && imageName ? panel?.querySelector<HTMLElement>("[data-slot='routed-dialog-highlight']") : null
+    closing && imageName ? panel?.querySelector<HTMLElement>("[data-slot='routed-dialog-highlight'], [data-slot='record-hero-image']") : null
   if (imageName) set(highlight, imageName, "routed-image-back")
   if (!closing) setDirection("back")
   let originEl: HTMLElement | null = null
