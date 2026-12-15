@@ -47,6 +47,10 @@ test("leaving by the sidebar and coming back restores the pages and the scroll, 
 
   await page.getByRole("link", { name: "Customers", exact: true }).click()
   await expect(page).toHaveURL(/\/customers$/)
+  // Customers loads its own second page on arrival (40 rows do not fill the scroll window): let it settle,
+  // so that only what Orders asks for is counted.
+  await expect(page.getByRole("status")).toHaveText(/^80 of [\d,]+ customers$/)
+  await page.waitForLoadState("networkidle")
   const requests = countPageRequests(page)
   await page.getByRole("link", { name: "Orders", exact: true }).click()
   await expect(page).toHaveURL(/\/orders$/)
