@@ -40,7 +40,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { mergeLabels } from "@/lib/labels"
-import { type RoutedDialogEventDetail, routedDialogEvent, routedTransitionName } from "@/lib/routed"
+import { type RoutedDialogEventDetail, routedDialogEvent, routedImageName, routedTransitionName } from "@/lib/routed"
 import { cn } from "@/lib/utils"
 
 export type Density = "comfortable" | "compact"
@@ -190,6 +190,9 @@ function useQueryTableState(query: ListQuery, setQuery: (update: (q: ListQuery) 
 }
 
 const desktopQuery = "(min-width: 768px)"
+
+/** How long a record stays marked as lit after its Detalhe closes; the animation itself runs once. */
+const litFor = 1400
 
 /** `null` until hydrated: the server renders both forms and CSS hides one. */
 function useIsDesktop() {
@@ -483,9 +486,13 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
   const router = useRouter()
   const [origin, setOrigin] = React.useState<string | null>(null)
   if (pathname === listPath && origin !== null) setOrigin(null)
+  // The record the Detalhe was closed from lights up once.
+  const [lit, setLit] = React.useState<string | null>(null)
   if (pathname !== listPath && origin === null) setOrigin(pathname)
 
   // On close, the record it came from gets the focus back (scrolled into view if needed).
+  const litTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined)
+  React.useEffect(() => () => clearTimeout(litTimer.current), [])
   const rowsRef = React.useRef(rows)
   const visibleRef = React.useRef(visible)
   const perRowRef = React.useRef(perRow)
@@ -499,6 +506,9 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
     const onDialog = (e: Event) => {
       const { type, origin: href } = (e as CustomEvent<RoutedDialogEventDetail>).detail
       if (type !== "close") return
+      setLit(href)
+      clearTimeout(litTimer.current)
+      litTimer.current = setTimeout(() => setLit(null), litFor)
       const index = rowsRef.current.findIndex((r) => getRowHref(r.original) === href)
       if (index < 0) return
       const container = window.matchMedia(desktopQuery).matches && !media ? bodyRef.current : cardsRef.current
@@ -696,6 +706,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
                   markLabel={markLabel}
                   href={marks[row.id] === "deleted" ? undefined : hrefOf(row)}
                   isOrigin={hrefOf(row) === origin}
+                  lit={!!lit && hrefOf(row) === lit}
                   onClick={onRowClick && marks[row.id] !== "deleted" ? () => onRowClick(row.original) : undefined}
                 />
               ))}
@@ -751,6 +762,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
               markLabel={markLabel}
               href={marks[row.id] === "deleted" ? undefined : hrefOf(row)}
               isOrigin={hrefOf(row) === origin}
+              lit={!!lit && hrefOf(row) === lit}
               onClick={onRowClick && marks[row.id] !== "deleted" ? () => onRowClick(row.original) : undefined}
             />
           )
@@ -813,6 +825,7 @@ export function DataTable<TData>(props: DataTableProps<TData>) {
                   measure={tableRows.measure}
                   href={hrefOf(row)}
                   isOrigin={hrefOf(row) === origin}
+                  lit={!!lit && hrefOf(row) === lit}
                   mark={marks[row.id]}
                   markLabel={markLabel}
                   titleColumnId={titleColumnId}
@@ -861,14 +874,35 @@ function Spacer({ height, colSpan }: { height: number; colSpan: number }) {
   )
 }
 
+/** The transition type of the rows a changed query brings (search, filter, sort): see `useInfiniteList`. */
+const byListChange = (change: string) => ({ "list-change": change, default: "none" })
+
 /**
- * Wraps a row or card in a View Transition named after its href. While the dialog opened from it is
- * on screen the wrapper is gone: React pairs a removed name with an added one, which is the zoom.
+ * Wraps a row or card in a View Transition. With an href it is named after it: while the dialog opened from
+ * it is on screen the wrapper is gone, and React pairs a removed name with an added one, which is the zoom.
+ * When a changed query brings new rows: who stays walks, who leaves fades first, who arrives comes after.
  */
 function Zoom({ href, isOrigin, children }: { href?: string; isOrigin: boolean; children: React.ReactElement }) {
+  if (isOrigin) return children
+  return (
+    <React.ViewTransition
+      name={href ? routedTransitionName(href) : undefined}
+      share="routed-zoom"
+      enter={byListChange("routed-row-in")}
+      exit={byListChange("routed-row-out")}
+      update={byListChange("routed-row-move")}
+      default="none"
+    >
+      {children}
+    </React.ViewTransition>
+  )
+}
+
+/** The image of a card travels to the destaque of the Detalhe: the same naming as `Zoom`, on the image alone. */
+function ImageFlight({ href, isOrigin, children }: { href?: string; isOrigin: boolean; children: React.ReactElement }) {
   if (!href || isOrigin) return children
   return (
-    <React.ViewTransition name={routedTransitionName(href)} share="routed-zoom" default="none">
+    <React.ViewTransition name={routedImageName(href)} share="routed-image" default="none">
       {children}
     </React.ViewTransition>
   )
@@ -900,6 +934,7 @@ function DataRow<TData>({
   measure,
   href,
   isOrigin,
+  lit,
   mark,
   markLabel,
   titleColumnId,
@@ -910,6 +945,7 @@ function DataRow<TData>({
   measure?: (el: Element | null) => void
   href?: string
   isOrigin: boolean
+  lit?: boolean
   mark?: ItemMark
   markLabel: Record<ItemMark, string>
   titleColumnId?: string
@@ -923,6 +959,7 @@ function DataRow<TData>({
         aria-rowindex={index + 2}
         data-state={row.getIsSelected() ? "selected" : undefined}
         data-mark={mark}
+        data-lit={lit ? "" : undefined}
         onClick={
           onClick
             ? (e) => {
@@ -978,11 +1015,17 @@ function CardWrapper({
     )
   if (onClick)
     return (
-      <button type="button" onClick={onClick} aria-labelledby={labelledBy} className={className}>
-        {children}
-      </button>
+      <Zoom isOrigin={false}>
+        <button type="button" onClick={onClick} aria-labelledby={labelledBy} className={className}>
+          {children}
+        </button>
+      </Zoom>
     )
-  return <div className={className}>{children}</div>
+  return (
+    <Zoom isOrigin={false}>
+      <div className={className}>{children}</div>
+    </Zoom>
+  )
 }
 
 function DataCard<TData>({
@@ -995,6 +1038,7 @@ function DataCard<TData>({
   markLabel,
   href,
   isOrigin,
+  lit,
   onClick,
 }: {
   cells: Cell<TData, unknown>[]
@@ -1006,6 +1050,7 @@ function DataCard<TData>({
   markLabel: Record<ItemMark, string>
   href?: string
   isOrigin: boolean
+  lit?: boolean
   onClick?: () => void
 }) {
   const titleId = React.useId()
@@ -1027,6 +1072,7 @@ function DataCard<TData>({
       aria-setsize={setSize}
       aria-posinset={index + 1}
       data-mark={mark}
+      data-lit={lit ? "" : undefined}
       className={cn("border-b last:border-b-0", mark && markRow[mark])}
     >
       <CardCellContext.Provider value>
@@ -1104,6 +1150,7 @@ function MediaCard<TData>({
   markLabel,
   href,
   isOrigin,
+  lit,
   onClick,
 }: {
   cells: Cell<TData, unknown>[]
@@ -1115,6 +1162,7 @@ function MediaCard<TData>({
   markLabel: Record<ItemMark, string>
   href?: string
   isOrigin: boolean
+  lit?: boolean
   onClick?: () => void
 }) {
   const inSlot = (name: MediaSlot) => cells.filter((c) => slotOf(c) === name)
@@ -1148,6 +1196,7 @@ function MediaCard<TData>({
         role="listitem"
         data-slot="media-card"
         data-mark={mark}
+        data-lit={lit ? "" : undefined}
         aria-setsize={setSize}
         aria-posinset={index + 1}
         className={cn(
@@ -1157,28 +1206,30 @@ function MediaCard<TData>({
           mark && markRow[mark],
         )}
       >
-        <div
-          data-slot="card-image"
-          data-initials={image ? undefined : ""}
-          className="relative w-28 shrink-0 self-stretch overflow-hidden bg-muted md:aspect-[5/4] md:w-full md:self-auto"
-        >
-          {image ? (
-            // eslint-disable-next-line @next/next/no-img-element -- the record's own image, any origin
-            <img
-              src={image.src}
-              alt={image.alt}
-              loading="lazy"
-              className="absolute inset-0 size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/media:scale-105"
-            />
-          ) : (
-            <span
-              aria-hidden
-              className="absolute inset-0 flex items-center justify-center text-3xl font-semibold text-muted-foreground motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/media:scale-105 md:text-5xl"
-            >
-              {initialsOf(titleText)}
-            </span>
-          )}
-        </div>
+        <ImageFlight href={href} isOrigin={isOrigin}>
+          <div
+            data-slot="card-image"
+            data-initials={image ? undefined : ""}
+            className="relative w-28 shrink-0 self-stretch overflow-hidden bg-muted md:aspect-[5/4] md:w-full md:self-auto"
+          >
+            {image ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the record's own image, any origin
+              <img
+                src={image.src}
+                alt={image.alt}
+                loading="lazy"
+                className="absolute inset-0 size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/media:scale-105"
+              />
+            ) : (
+              <span
+                aria-hidden
+                className="absolute inset-0 flex items-center justify-center text-3xl font-semibold text-muted-foreground motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/media:scale-105 md:text-5xl"
+              >
+                {initialsOf(titleText)}
+              </span>
+            )}
+          </div>
+        </ImageFlight>
         {actions.length ? (
           <div data-slot="card-actions" className="absolute top-1 left-1 z-10 md:top-2 md:right-2 md:left-auto">
             <CardCellContext.Provider value={false}>{actions.map(render)}</CardCellContext.Provider>

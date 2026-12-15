@@ -25,3 +25,8 @@ export function isRoutedDialogOpen() {
 export function routedTransitionName(href: string) {
   return `routed-${href.replace(/[^a-zA-Z0-9_-]/g, "_")}`
 }
+
+/** View Transition name shared by the image of a row or card and the destaque of the Detalhe opened from it. */
+export function routedImageName(href: string) {
+  return `routed-img-${href.replace(/[^a-zA-Z0-9_-]/g, "_")}`
+}

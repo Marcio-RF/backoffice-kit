@@ -227,8 +227,8 @@ test.describe("Movimento at 1440px", () => {
     await cards(page).first().click()
     await expect(detailOf(page)).toBeVisible()
     const moving = await page.evaluate(() =>
-      document
-        .getAnimations({ subtree: true } as GetAnimationsOptions)
+      document.documentElement
+        .getAnimations({ subtree: true })
         .flatMap((a) => (a.effect as KeyframeEffect).getKeyframes())
         .filter((k) => (k.transform && k.transform !== "none") || (k.translate && k.translate !== "none")).length,
     )
@@ -239,10 +239,10 @@ test.describe("Movimento at 1440px", () => {
     await detailOf(page).getByRole("tab", { name: "Details" }).click()
     const transition = await marker.evaluate((el) => getComputedStyle(el).transitionDuration)
     expect(transition).toMatch(/^0s(, 0s)*$/)
-    const kept = await detailOf(page)
+    const slide = await detailOf(page)
       .locator("[data-slot='tabs-content']")
-      .evaluate((el) => getComputedStyle(el).animationName)
-    expect(kept).not.toMatch(/slide/)
+      .evaluate((el) => getComputedStyle(el).getPropertyValue("--tw-enter-translate-x").trim())
+    expect(slide === "" || slide === "0").toBe(true)
   })
 
   test("without View Transitions, navigating works the same", async ({ page }) => {

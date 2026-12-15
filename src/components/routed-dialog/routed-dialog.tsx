@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { mergeLabels } from "@/lib/labels"
-import { dispatchRoutedDialogEvent, routedTransitionName } from "@/lib/routed"
+import { dispatchRoutedDialogEvent, routedImageName, routedTransitionName } from "@/lib/routed"
 import { cn } from "@/lib/utils"
 
 export type RoutedDialogLabels = {
@@ -59,6 +59,8 @@ type Frame = {
   routed: boolean
   labels: RoutedDialogLabels
   titleId: string
+  /** Path the frame was opened at (the href of the row or card it came from); null on the full page. */
+  origin: string | null
   /** Steps taken inside the dialog; 1 right after opening. */
   depth: number
   /** One step back (the ←). */
@@ -84,6 +86,7 @@ const FrameContext = React.createContext<Frame>({
   routed: false,
   labels: defaultRoutedDialogLabels,
   titleId: "",
+  origin: null,
   depth: 1,
   back: noop,
   close: noop,
@@ -148,6 +151,108 @@ function restoreScroll(y: number) {
   }
   requestAnimationFrame(hold)
 }
+
+const directionAttribute = "data-routed-dir"
+let directionTimer: ReturnType<typeof setTimeout> | undefined
+
+/**
+ * Says which way the next step goes (`data-routed-dir` on the root): forward enters from the right, back
+ * from the left. It is read by the CSS of the transition and goes away with it.
+ */
+function setDirection(direction: "forward" | "back") {
+  const root = document.documentElement
+  root.setAttribute(directionAttribute, direction)
+  clearTimeout(directionTimer)
+  directionTimer = setTimeout(() => root.removeAttribute(directionAttribute), 3000)
+}
+
+let activeTransition: ViewTransition | null = null
+let tracking = false
+let tap: { x: number; y: number; transition: ViewTransition } | null = null
+
+/**
+ * Nothing blocks. During a View Transition the browser hands every touch to the page root, so one never
+ * reaches a card or a button. This follows the transitions that start (React's and the kit's), and a touch
+ * during one ends it and counts on the screen that is there now: it is repeated on what is under the finger.
+ */
+function trackViewTransitions() {
+  if (tracking || typeof document === "undefined" || !("startViewTransition" in document)) return
+  tracking = true
+  const start = document.startViewTransition.bind(document)
+  document.startViewTransition = ((arg?: ViewTransitionUpdateCallback | StartViewTransitionOptions) => {
+    const transition = start(arg as ViewTransitionUpdateCallback)
+    activeTransition = transition
+    const done = () => {
+      if (activeTransition === transition) {
+        activeTransition = null
+        clearTimeout(directionTimer)
+        document.documentElement.removeAttribute(directionAttribute)
+      }
+    }
+    transition.finished.then(done, done)
+    return transition
+  }) as typeof document.startViewTransition
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      const transition = activeTransition
+      if (!transition || e.target !== document.documentElement) return
+      tap = { x: e.clientX, y: e.clientY, transition }
+      transition.skipTransition()
+    },
+    true,
+  )
+  document.addEventListener(
+    "pointerup",
+    async () => {
+      const current = tap
+      tap = null
+      if (!current) return
+      await current.transition.updateCallbackDone.catch(() => {})
+      const target = document.elementFromPoint(current.x, current.y)
+      if (target instanceof HTMLElement && target !== document.documentElement && target !== document.body) target.click()
+    },
+    true,
+  )
+  document.addEventListener(
+    "pointercancel",
+    () => {
+      tap = null
+    },
+    true,
+  )
+}
+
+/** While a Detalhe is open: a link inside it goes forward, the browser's back goes back. */
+function watchDirection() {
+  const onClick = (e: MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const link = e.target instanceof Element ? e.target.closest("a[href]") : null
+    if (!link || link.hasAttribute("data-routed-back") || !link.closest("[data-slot='routed-dialog']")) return
+    setDirection("forward")
+  }
+  const nav = (window as Window & { navigation?: EventTarget & { currentEntry?: { index: number } | null } }).navigation
+  let last = navigationIndex()
+  const onEntry = () => {
+    const index = navigationIndex()
+    if (index !== null && last !== null && index !== last) setDirection(index < last ? "back" : "forward")
+    last = index
+  }
+  const onPop = () => {
+    if (!nav) setDirection("back")
+  }
+  document.addEventListener("click", onClick, true)
+  nav?.addEventListener("currententrychange", onEntry)
+  window.addEventListener("popstate", onPop)
+  return () => {
+    document.removeEventListener("click", onClick, true)
+    nav?.removeEventListener("currententrychange", onEntry)
+    window.removeEventListener("popstate", onPop)
+  }
+}
+
+/** Time the Detalhe takes to assemble when it opens; the frame wears `data-entering` for that long. */
+const enterFor = 900
 
 const editable =
   "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly]), select:not([disabled]), [data-slot='select-trigger']:not([disabled])"
@@ -314,6 +419,13 @@ function Host({
     setDirtyState(value)
   }, [])
 
+  // Movement: follow the View Transitions (a touch ends one) and tell the steps which way they go.
+  React.useEffect(() => {
+    trackViewTransitions()
+    if (!open) return
+    return watchDirection()
+  }, [open])
+
   const router = useRouter()
   const leave = React.useCallback(
     (stepsBack: number, refresh = false) => {
@@ -385,6 +497,7 @@ function Host({
       routed: true,
       labels: t,
       titleId,
+      origin: originNow,
       depth,
       back,
       close,
@@ -395,7 +508,7 @@ function Host({
     }),
     // `previous` is rebuilt every render; its parts are what matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, presentation, titleId, depth, back, close, previous?.href, previous?.label, setDirty, registerTitle],
+    [t, presentation, titleId, originNow, depth, back, close, previous?.href, previous?.label, setDirty, registerTitle],
   )
 
   // Tell the list (and anyone else) when the dialog opens and closes.
@@ -476,15 +589,22 @@ function Host({
 function RoutedPageFrame({ origin, children }: { origin: string; children: React.ReactNode }) {
   const { titleId } = React.useContext(FrameContext)
   const pathname = usePathname()
+  // The full entrance is only for opening: it is over after `enterFor`, and nothing brings it back.
+  const [entering, setEntering] = React.useState(true)
+  React.useEffect(() => {
+    const done = setTimeout(() => setEntering(false), enterFor)
+    return () => clearTimeout(done)
+  }, [])
   return (
     <React.ViewTransition name={routedTransitionName(origin)} share="routed-zoom" default="none">
       <section
         aria-labelledby={titleId}
         data-slot="routed-dialog"
         data-presentation="page"
+        data-entering={entering ? "" : undefined}
         className="flex flex-1 flex-col px-4 pt-4 md:px-6 md:pt-6"
       >
-        <React.ViewTransition key={pathname} enter="routed-fade" exit="routed-fade" default="none">
+        <React.ViewTransition key={pathname} enter="routed-step" exit="routed-step" default="none">
           <div className="flex flex-1 flex-col">{children}</div>
         </React.ViewTransition>
       </section>
@@ -549,7 +669,7 @@ function RoutedDialogFrame({ origin, children }: { origin: string; children: Rea
           data-slot="routed-dialog"
           className="relative flex h-dvh w-full flex-col overflow-hidden bg-background will-change-transform md:h-auto md:max-h-[90dvh] md:max-w-3xl md:rounded-xl md:border md:shadow-xl md:has-[[data-chrome=none]]:h-[90dvh]"
         >
-          <React.ViewTransition key={pathname} enter="routed-fade" exit="routed-fade" default="none">
+          <React.ViewTransition key={pathname} enter="routed-step" exit="routed-step" default="none">
             <div className="flex min-h-0 flex-1 flex-col">{children}</div>
           </React.ViewTransition>
         </div>
@@ -583,8 +703,9 @@ async function goBackAnimated(steps: number, closing: boolean, origin: string | 
     return
   }
   const name = closing && origin ? routedTransitionName(origin) : "routed-panel"
-  const set = (el: HTMLElement | null | undefined, cls: string) => {
-    el?.style.setProperty("view-transition-name", name)
+  const imageName = origin ? routedImageName(origin) : null
+  const set = (el: HTMLElement | null | undefined, viewName: string, cls: string) => {
+    el?.style.setProperty("view-transition-name", viewName)
     el?.style.setProperty("view-transition-class", cls)
     el?.setAttribute("data-vt-temp", "")
   }
@@ -595,8 +716,14 @@ async function goBackAnimated(steps: number, closing: boolean, origin: string | 
   }
   // A transition cut short leaves its names behind: clear them before naming again.
   for (const stale of document.querySelectorAll<HTMLElement>("[data-vt-temp]")) unset(stale)
-  set(panel, closing ? "routed-zoom" : "routed-fade")
+  set(panel, name, closing ? "routed-zoom-back" : "routed-step")
+  // The image of the destaque is the one that travels back to the card.
+  const highlight =
+    closing && imageName ? panel?.querySelector<HTMLElement>("[data-slot='routed-dialog-highlight']") : null
+  if (imageName) set(highlight, imageName, "routed-image-back")
+  if (!closing) setDirection("back")
   let originEl: HTMLElement | null = null
+  let originImage: HTMLElement | null = null
   const transition = document.startViewTransition(async () => {
     window.history.go(-steps)
     await settled()
@@ -604,8 +731,10 @@ async function goBackAnimated(steps: number, closing: boolean, origin: string | 
     const link = Array.from(document.querySelectorAll<HTMLElement>("a[href]")).find(
       (a) => a.getAttribute("href") === origin && a.offsetParent !== null,
     )
-    originEl = link?.closest<HTMLElement>("li, tr") ?? link ?? null
-    set(originEl, "routed-zoom")
+    originEl = link?.closest<HTMLElement>("li, tr, [data-slot='media-card']") ?? link ?? null
+    set(originEl, name, "routed-zoom-back")
+    originImage = imageName ? (originEl?.querySelector<HTMLElement>("[data-slot='card-image']") ?? null) : null
+    if (imageName && highlight) set(originImage, imageName, "routed-image-back")
   })
   // A transition skipped or interrupted (a quick tap, another transition starting) rejects these.
   transition.ready.catch(() => {})
@@ -614,7 +743,9 @@ async function goBackAnimated(steps: number, closing: boolean, origin: string | 
     .catch(() => {})
     .finally(() => {
       unset(panel)
+      unset(highlight)
       unset(originEl)
+      unset(originImage)
     })
 }
 
@@ -760,6 +891,7 @@ export function RoutedPage({
       routed: false,
       labels: t,
       titleId,
+      origin: null,
       depth: 1,
       back: noop,
       close: noop,
@@ -796,6 +928,7 @@ function PageBack() {
     <Button asChild variant="ghost" size="sm" className="-ml-2 self-start">
       <Anchor
         href={href}
+        data-routed-back=""
         aria-label={name ? labels.backTo(name) : labels.back}
         onClick={(e) => {
           if (!routed || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
@@ -875,6 +1008,57 @@ export function RoutedDialogTitle({ className, ...props }: React.ComponentProps<
 
 export function RoutedDialogDescription({ className, ...props }: React.ComponentProps<"p">) {
   return <p data-slot="routed-dialog-description" className={cn("text-muted-foreground", className)} {...props} />
+}
+
+function initialsOf(text: string) {
+  const words = text.split(/\s+/).filter(Boolean)
+  return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase()
+}
+
+/**
+ * The destaque of a Detalhe: the record's image, large. When the Detalhe was opened from a card, it is the
+ * same object as the card's image: it flies from there on opening and lands back on the card on closing,
+ * and is the only image that travels. Without an image it shows the initials, as the card does.
+ */
+export function RoutedDialogHighlight({
+  image,
+  name,
+  className,
+}: {
+  /** The record's image, as the card gets it from `getImage`; `null` shows the initials of `name`. */
+  image: { src: string; alt: string } | null
+  /** Name of the record, for the initials. */
+  name: string
+  className?: string
+}) {
+  const { origin } = React.useContext(FrameContext)
+  const pathname = usePathname()
+  const content = (
+    <div
+      data-slot="routed-dialog-highlight"
+      data-initials={image ? undefined : ""}
+      className={cn("relative aspect-[5/4] w-full overflow-hidden rounded-lg bg-muted", className)}
+    >
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element -- the record's own image, any origin
+        <img src={image.src} alt={image.alt} className="absolute inset-0 size-full object-cover" />
+      ) : (
+        <span
+          aria-hidden
+          className="absolute inset-0 flex items-center justify-center text-5xl font-semibold text-muted-foreground"
+        >
+          {initialsOf(name)}
+        </span>
+      )}
+    </div>
+  )
+  // Only the screen the frame opened at is the one the card's image goes to.
+  if (!origin || pathname !== origin) return content
+  return (
+    <React.ViewTransition name={routedImageName(origin)} share="routed-image" default="none">
+      {content}
+    </React.ViewTransition>
+  )
 }
 
 export function RoutedDialogBody({ className, ...props }: React.ComponentProps<"div">) {
