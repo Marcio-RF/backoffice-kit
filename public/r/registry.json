@@ -204,6 +204,10 @@
         {
           "path": "src/lib/labels.ts",
           "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/breadcrumb-trail.tsx",
+          "type": "registry:lib"
         }
       ]
     },
@@ -354,7 +358,7 @@
       "name": "routed-dialog",
       "type": "registry:block",
       "title": "Dialog roteado",
-      "description": "Frame with its own URL for Parallel + Intercepting Routes: opens from a list without unmounting it. presentation=\"page\" (default) shows the Detail in the work area of the shell with the list hidden and inert and its scroll kept; a single ← goes one step back. presentation=\"dialog\" is a centred panel (full screen on the Celular) that closes on the browser and Android back, Esc, click outside and swipe down. Zooms out of the row or card it came from (View Transitions); navigating inside swaps only the content, with history. Same content as a full page (RoutedPage) for direct access and F5. Asks before discarding unsaved changes.",
+      "description": "Frame with its own URL for Parallel + Intercepting Routes: opens from a list without unmounting it. presentation=\"page\" (default) shows the Detail in the work area of the shell with the list hidden and inert and its scroll kept; a single ← goes one step back. presentation=\"dialog\" is a centred panel (full screen on the Celular) that closes on the browser and Android back, Esc, click outside and swipe down. Movement by View Transitions (docs/padroes/movimento.md): the card grows into the page and one image flies to the destaque, and lands back on the card when it closes; steps slide by direction; the shell stays still; a touch ends the transition. Navigating inside swaps only the content, with history. Same content as a full page (RoutedPage) for direct access and F5. Asks before discarding unsaved changes.",
       "registryDependencies": [
         "button",
         "dialog",
@@ -362,16 +366,150 @@
         "@backoffice/theme"
       ],
       "css": {
+        "[data-slot=\"sidebar-container\"]": {
+          "view-transition-name": "shell-sidebar",
+          "view-transition-class": "shell-still"
+        },
+        "[data-slot=\"site-header\"]": {
+          "view-transition-name": "shell-header",
+          "view-transition-class": "shell-still"
+        },
+        "::view-transition-group(.shell-still)": {
+          "animation": "none"
+        },
+        "::view-transition-old(.shell-still)": {
+          "display": "none"
+        },
+        "::view-transition-new(.shell-still)": {
+          "animation": "none"
+        },
         "::view-transition-group(.routed-zoom)": {
-          "animation-duration": "250ms",
+          "animation-duration": "420ms",
           "animation-timing-function": "cubic-bezier(0.2, 0, 0, 1)"
         },
-        "::view-transition-group(.routed-fade), ::view-transition-old(.routed-fade), ::view-transition-new(.routed-fade)": {
-          "animation-duration": "150ms"
+        "::view-transition-group(.routed-zoom-back)": {
+          "animation-duration": "340ms",
+          "animation-timing-function": "cubic-bezier(0.2, 0, 0, 1)"
+        },
+        "::view-transition-old(.routed-zoom), ::view-transition-old(.routed-zoom-back)": {
+          "animation-duration": "160ms"
+        },
+        "::view-transition-new(.routed-zoom), ::view-transition-new(.routed-zoom-back)": {
+          "height": "100%",
+          "object-fit": "none",
+          "object-position": "left top",
+          "animation-duration": "200ms"
+        },
+        "::view-transition-group(.routed-image)": {
+          "animation-duration": "520ms",
+          "animation-timing-function": "cubic-bezier(0.2, 0, 0, 1)"
+        },
+        "::view-transition-group(.routed-image-back)": {
+          "animation-duration": "340ms",
+          "animation-timing-function": "cubic-bezier(0.2, 0, 0, 1)"
+        },
+        "::view-transition-old(.routed-image), ::view-transition-old(.routed-image-back)": {
+          "animation": "none",
+          "opacity": "0"
+        },
+        "::view-transition-new(.routed-image), ::view-transition-new(.routed-image-back)": {
+          "animation": "none",
+          "height": "100%",
+          "object-fit": "cover"
+        },
+        "::view-transition-group(.routed-step)": {
+          "animation-duration": "280ms"
+        },
+        "::view-transition-old(.routed-step)": {
+          "animation": "none",
+          "opacity": "0"
+        },
+        ":root[data-routed-dir=\"forward\"]::view-transition-new(.routed-step)": {
+          "animation": "routed-step-in 280ms cubic-bezier(0.2, 0, 0, 1) both"
+        },
+        ":root[data-routed-dir=\"back\"]::view-transition-new(.routed-step)": {
+          "animation": "routed-step-in-back 280ms cubic-bezier(0.2, 0, 0, 1) both"
+        },
+        "@keyframes routed-step-in": {
+          "from": {
+            "opacity": "0",
+            "transform": "translateX(24px)"
+          }
+        },
+        "@keyframes routed-step-in-back": {
+          "from": {
+            "opacity": "0",
+            "transform": "translateX(-24px)"
+          }
+        },
+        "::view-transition-group(.routed-row-move)": {
+          "animation-duration": "300ms",
+          "animation-timing-function": "cubic-bezier(0.2, 0, 0, 1)"
+        },
+        "::view-transition-old(.routed-row-out)": {
+          "animation": "routed-row-out 120ms ease-out both"
+        },
+        "::view-transition-new(.routed-row-in)": {
+          "animation": "routed-row-in 180ms ease-out 120ms both"
+        },
+        "@keyframes routed-row-out": {
+          "to": {
+            "opacity": "0"
+          }
+        },
+        "@keyframes routed-row-in": {
+          "from": {
+            "opacity": "0"
+          }
+        },
+        "@keyframes routed-enter": {
+          "from": {
+            "opacity": "0",
+            "transform": "translateY(12px)"
+          }
+        },
+        "@keyframes routed-enter-fade": {
+          "from": {
+            "opacity": "0"
+          }
+        },
+        "[data-slot=\"routed-dialog\"][data-entering] [data-slot=\"routed-dialog-header\"]": {
+          "animation": "routed-enter 360ms cubic-bezier(0.2, 0, 0, 1) 120ms both"
+        },
+        "[data-slot=\"routed-dialog\"][data-entering] [data-slot=\"routed-dialog-body\"] > *": {
+          "animation": "routed-enter 360ms cubic-bezier(0.2, 0, 0, 1) calc(200ms + var(--enter, 0) * 60ms) both"
+        },
+        "[data-slot=\"routed-dialog\"][data-entering] [data-slot=\"routed-dialog-body\"] > :nth-child(2)": {
+          "--enter": "1"
+        },
+        "[data-slot=\"routed-dialog\"][data-entering] [data-slot=\"routed-dialog-body\"] > :nth-child(3)": {
+          "--enter": "2"
+        },
+        "[data-slot=\"routed-dialog\"][data-entering] [data-slot=\"routed-dialog-body\"] > :nth-child(4)": {
+          "--enter": "3"
+        },
+        "[data-slot=\"routed-dialog\"][data-entering] [data-slot=\"routed-dialog-body\"] > :nth-child(n + 5)": {
+          "--enter": "4"
+        },
+        "@keyframes routed-lit": {
+          "0%, 100%": {
+            "box-shadow": "0 0 0 0 transparent",
+            "background-color": "transparent"
+          },
+          "35%": {
+            "box-shadow": "0 0 0 3px var(--ring)",
+            "background-color": "color-mix(in oklab, var(--primary) 10%, transparent)"
+          }
+        },
+        "[data-lit]": {
+          "animation": "routed-lit 900ms ease-out 200ms both"
         },
         "@media (prefers-reduced-motion: reduce)": {
           "::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*)": {
             "animation": "none !important"
+          },
+          "[data-slot=\"routed-dialog\"][data-entering] [data-slot=\"routed-dialog-header\"], [data-slot=\"routed-dialog\"][data-entering] [data-slot=\"routed-dialog-body\"] > *": {
+            "animation-name": "routed-enter-fade"
           }
         }
       },
@@ -408,6 +546,10 @@
           "path": "src/app/(app)/@modal/[...catchAll]/page.tsx",
           "type": "registry:page",
           "target": "app/(app)/@modal/[...catchAll]/page.tsx"
+        },
+        {
+          "path": "src/lib/breadcrumb-trail.tsx",
+          "type": "registry:lib"
         }
       ]
     },
@@ -556,6 +698,72 @@
           "path": "src/app/(flow)/quick-order/quick-order.tsx",
           "type": "registry:page",
           "target": "app/(flow)/quick-order/quick-order.tsx"
+        },
+        {
+          "path": "src/lib/data/customers.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/lib/data/customer-record.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "src/components/record-sheet/record-sheet.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/ui/tabs.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "src/app/(app)/customers/actions.ts",
+          "type": "registry:page",
+          "target": "app/(app)/customers/actions.ts"
+        },
+        {
+          "path": "src/app/(app)/customers/customers-table.tsx",
+          "type": "registry:page",
+          "target": "app/(app)/customers/customers-table.tsx"
+        },
+        {
+          "path": "src/app/(app)/customers/[id]/customer-actions.tsx",
+          "type": "registry:page",
+          "target": "app/(app)/customers/[id]/customer-actions.tsx"
+        },
+        {
+          "path": "src/app/(app)/orders/[id]/order-trail.tsx",
+          "type": "registry:page",
+          "target": "app/(app)/orders/[id]/order-trail.tsx"
+        },
+        {
+          "path": "public/customers/portrait-1.svg",
+          "type": "registry:file",
+          "target": "public/customers/portrait-1.svg"
+        },
+        {
+          "path": "public/customers/portrait-2.svg",
+          "type": "registry:file",
+          "target": "public/customers/portrait-2.svg"
+        },
+        {
+          "path": "public/customers/portrait-3.svg",
+          "type": "registry:file",
+          "target": "public/customers/portrait-3.svg"
+        },
+        {
+          "path": "public/customers/portrait-4.svg",
+          "type": "registry:file",
+          "target": "public/customers/portrait-4.svg"
+        },
+        {
+          "path": "public/customers/portrait-5.svg",
+          "type": "registry:file",
+          "target": "public/customers/portrait-5.svg"
+        },
+        {
+          "path": "public/customers/portrait-6.svg",
+          "type": "registry:file",
+          "target": "public/customers/portrait-6.svg"
         }
       ]
     }
