@@ -25,6 +25,8 @@ test.describe("Trilha do Detalhe no breadcrumb, 1280px", () => {
     await openCustomer(page)
     const name = await detailOf(page).getByRole("heading", { level: 1 }).innerText()
     const customerUrl = page.url()
+    // The orders of the Ficha live in its Orders tab.
+    await detailOf(page).getByRole("tab", { name: "Orders" }).click()
     await detailOf(page).getByRole("link", { name: /^ORD-/ }).first().click()
     await expect(page).toHaveURL(/\/orders\/ORD-\d+/)
     await expect(page).toHaveURL(/\/orders\/ORD-\d+/)
@@ -65,6 +67,8 @@ test.describe("Trilha do Detalhe no breadcrumb, 1280px", () => {
   test("F5 on an order opened from a customer keeps the trail", async ({ page }) => {
     await openCustomer(page)
     const name = await detailOf(page).getByRole("heading", { level: 1 }).innerText()
+    // The orders of the Ficha live in its Orders tab.
+    await detailOf(page).getByRole("tab", { name: "Orders" }).click()
     await detailOf(page).getByRole("link", { name: /^ORD-/ }).first().click()
     await expect(page).toHaveURL(/\/orders\/ORD-\d+/)
     const orderId = page.url().match(/(ORD-\d+)/)![1]
